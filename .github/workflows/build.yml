@@ -28,10 +28,10 @@ jobs:
     - name: Build APK (Afat Debug)
       run: |
         chmod +x gradlew
-        ./gradlew assembleAfatDebug
+        ./gradlew assembleFullAfatDebug
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: SkyGram-APK
-        path: TMessagesProj/build/outputs/apk/afat/debug/*.apk
+        path: TMessagesProj/build/outputs/apk/fullAfat/debug/*.apk
