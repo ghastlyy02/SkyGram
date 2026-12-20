@@ -104,6 +104,8 @@
     <application
         android:name=".ApplicationLoader"
         android:label="@string/exteraAppName"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:roundIcon="@drawable/ic_launcher_foreground"
         android:allowBackup="true"
         android:restoreAnyVersion="true"
         android:backupAgent=".BackupAgent"
