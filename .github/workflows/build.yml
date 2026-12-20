@@ -23,14 +23,13 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v3
 
-    - name: Build APK (Afat Release)
+    - name: Build APK (Afat Debug)
       run: |
-        cd SkyGram
         chmod +x gradlew
-        ./gradlew assembleAfatRelease
+        ./gradlew assembleAfatDebug
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: SkyGram-APK
-        path: SkyGram/TMessagesProj/build/outputs/apk/afat/release/*.apk
+        path: TMessagesProj/build/outputs/apk/afat/debug/*.apk
