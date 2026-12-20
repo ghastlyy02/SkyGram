@@ -27,6 +27,11 @@ jobs:
       with:
         python-version: '3.11'
 
+    - name: Install Python requirements
+      run: |
+        python -m pip install --upgrade pip
+        pip install requests urllib3 certifi
+
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v3
 
@@ -38,7 +43,7 @@ jobs:
     - name: Build APK (Afat Debug)
       run: |
         chmod +x gradlew
-        ./gradlew assembleFullAfatDebug -x packagePluginAnalyzerFullAfatDebug
+        ./gradlew assembleFullAfatDebug
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
