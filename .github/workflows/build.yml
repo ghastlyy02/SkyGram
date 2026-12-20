@@ -49,4 +49,4 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: SkyGram-APK
-        path: TMessagesProj/build/outputs/apk/fullAfat/debug/*.apk
+        path: TMessagesProj/build/outputs/apk/**/*.apk
