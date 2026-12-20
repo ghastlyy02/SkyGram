@@ -30,6 +30,11 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v3
 
+    - name: Generate signing keystore
+      run: |
+        mkdir -p TMessagesProj/config
+        keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks -alias skygramalias -keyalg RSA -keysize 2048 -validity 10000 -storepass skygramstorepass -keypass skygramkeypass -dname "CN=SkyGram, OU=Dev, O=Ghastly, L=City, S=State, C=RU"
+
     - name: Build APK (Afat Debug)
       run: |
         chmod +x gradlew

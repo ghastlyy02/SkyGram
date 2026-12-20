@@ -159,9 +159,9 @@ android {
     signingConfigs {
         release {
             storeFile file("config/exteraGram.jks")
-            storePassword localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD")
-            keyAlias localProperties.getProperty("SIGNING_KEY_ALIAS")
-            keyPassword localProperties.getProperty("SIGNING_KEY_PASSWORD")
+            storePassword localProperties.getProperty("SIGNING_KEY_STORE_PASSWORD") ?: "skygramstorepass"
+            keyAlias localProperties.getProperty("SIGNING_KEY_ALIAS") ?: "skygramalias"
+            keyPassword localProperties.getProperty("SIGNING_KEY_PASSWORD") ?: "skygramkeypass"
         }
     }
 
