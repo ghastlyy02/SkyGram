@@ -38,7 +38,7 @@ jobs:
     - name: Build APK (Afat Debug)
       run: |
         chmod +x gradlew
-        ./gradlew assembleFullAfatDebug
+        ./gradlew assembleFullAfatDebug -x packagePluginAnalyzerFullAfatDebug
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
