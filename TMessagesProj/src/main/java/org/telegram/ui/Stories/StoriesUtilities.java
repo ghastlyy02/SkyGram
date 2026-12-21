@@ -103,17 +103,22 @@ public class StoriesUtilities {
      * soft 12-lobe Material You cookie, while regular chat list avatars stay crisp circles.
      */
     private static void drawAvatarImage(Canvas canvas, ImageReceiver avatarImage, AvatarStoryParams params) {
-        if (ExteraConfig.getCookieAvatars() && params != null && (params.isDialogStoriesCell || params.isStoryCell)) {
+        final int shape = AvatarDrawable.getSkyAvatarShape();
+        if (shape != AvatarDrawable.SKY_SHAPE_CIRCLE && params != null) {
             final float left = avatarImage.getImageX();
             final float top = avatarImage.getImageY();
             final float right = avatarImage.getImageX2();
             final float bottom = avatarImage.getImageY2();
             if (right - left > 1f && bottom - top > 1f) {
                 cookieAvatarClipPath.rewind();
-                AvatarDrawable.buildCookiePath(cookieAvatarClipPath, left, top, right, bottom);
+                AvatarDrawable.buildAvatarPath(cookieAvatarClipPath, left, top, right, bottom);
                 final int save = canvas.save();
                 canvas.clipPath(cookieAvatarClipPath);
-                drawAvatarImage(canvas, avatarImage, params);
+                final int[] wasRadius = avatarImage.getRoundRadius();
+                final int radius = wasRadius != null && wasRadius.length > 0 ? wasRadius[0] : 0;
+                avatarImage.setRoundRadius(0);
+                avatarImage.draw(canvas);
+                avatarImage.setRoundRadius(radius);
                 canvas.restoreToCount(save);
                 return;
             }

@@ -1556,8 +1556,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 final float cy = h / 2f;
                 final float lobes = 12f;
                 final int steps = 160;
-                final float baseRadius = min * (0.5f - 0.055f * amount);
-                final float amplitude = min * 0.045f * amount;
+                final float baseRadius = min * (0.5f - 0.0175f * amount);
+                final float amplitude = min * 0.0175f * amount;
                 for (int i = 0; i <= steps; i++) {
                     final double angle = Math.PI * 2.0 * i / steps;
                     final float r = baseRadius + amplitude * (float) Math.cos(lobes * angle);

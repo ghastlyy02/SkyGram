@@ -8,6 +8,7 @@ import androidx.core.graphics.ColorUtils;
 import com.exteragram.messenger.ExteraConfig;
 
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 
 /**
  * SkyGram's five Material You sky palettes and the Google Pixel Material 3 Expressive
@@ -206,6 +207,16 @@ public final class SkyPalette {
 
     public static int getPaletteNameRes(int index) {
         return NAME_RES[Math.max(0, Math.min(COUNT - 1, index))];
+    }
+
+    /** Message bubble corner radius: soft 22dp Material 3 Expressive bubbles in SkyGram. */
+    public static int getBubbleRadius() {
+        return ExteraConfig.getSkyTheme() ? 22 : SharedConfig.bubbleRadius;
+    }
+
+    /** Small corner of the bubble tail-side (near corner). */
+    public static int getNearBubbleRadius() {
+        return ExteraConfig.getSkyTheme() ? 8 : Math.min(6, SharedConfig.bubbleRadius);
     }
 
     public static void applyToColors(SparseIntArray colors) {

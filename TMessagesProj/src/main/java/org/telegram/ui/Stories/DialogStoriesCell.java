@@ -1838,7 +1838,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                 float r = radius + AndroidUtilities.dpf2(1.5f);
                 float backgroundRadius = ExteraConfig.getAvatarCorners(radius * 2, true) + AndroidUtilities.dpf2(1.5f);
                 if (ExteraConfig.getCookieAvatars()) {
-                    AvatarDrawable.buildCookiePath(cookieBgPath, cx - r, cy - r, cx + r, cy + r);
+                    AvatarDrawable.buildAvatarPath(cookieBgPath, cx - r, cy - r, cx + r, cy + r);
                     canvas.drawPath(cookieBgPath, backgroundPaint);
                 } else {
                     canvas.drawRoundRect(cx - r, cy - r, cx + r, cy + r, backgroundRadius, backgroundRadius, backgroundPaint);

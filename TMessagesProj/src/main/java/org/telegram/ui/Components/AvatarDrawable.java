@@ -655,7 +655,8 @@ public class AvatarDrawable extends Drawable {
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
             AndroidUtilities.rectTmp.set(0, 0, size, size);
-            if (cookieShape && ExteraConfig.getCookieAvatars() && roundRadius != 0) {
+            final int skyShape = getSkyAvatarShape();
+            if (roundRadius != 0 && skyShape != SKY_SHAPE_CIRCLE) {
                 canvas.drawPath(getCookiePath(size), backgroundPaint);
             } else if (roundRadius == 0) {
                 canvas.drawRect(AndroidUtilities.rectTmp, backgroundPaint);
@@ -853,36 +854,71 @@ public class AvatarDrawable extends Drawable {
 
     private boolean cookieShape;
 
+    public static final int SKY_SHAPE_COOKIE = 0;
+    public static final int SKY_SHAPE_CIRCLE = 1;
+    public static final int SKY_SHAPE_SQUIRCLE = 2;
+
+    /** Unified app-wide avatar shape: 0 = soft cookie, 1 = circle, 2 = squircle. */
+    public static int getSkyAvatarShape() {
+        return Math.max(0, Math.min(2, ExteraConfig.getSkyAvatarShape()));
+    }
+
     /**
-     * Material You "cookie" shape is opt-in: chat list avatars stay crisp circles, while
-     * profile and stories avatars use the soft 12-lobe wavy cookie.
+     * Legacy opt-in flag kept for call sites; the unified SkyGram avatar shape preference now
+     * controls how every avatar is rendered (chat list, profile, dialogs and stories).
      */
     public void setCookieShape(boolean cookieShape) {
         this.cookieShape = cookieShape;
     }
 
     public boolean isCookieShape() {
-        return cookieShape && ExteraConfig.getCookieAvatars();
+        return getSkyAvatarShape() == SKY_SHAPE_COOKIE;
     }
 
     private Path cookiePath;
     private float cookiePathSize;
+    private int cookiePathShape = -1;
 
     /**
      * Wavy "cookie" circle shape (Material You scalloped circle) used by default for avatars.
      */
     private Path getCookiePath(float size) {
-        if (cookiePath == null || cookiePathSize != size) {
+        final int shape = getSkyAvatarShape();
+        if (cookiePath == null || cookiePathSize != size || cookiePathShape != shape) {
             cookiePath = new Path();
             cookiePathSize = size;
-            buildCookiePath(cookiePath, 0, 0, size, size);
+            cookiePathShape = shape;
+            buildAvatarPath(cookiePath, 0, 0, size, size);
         }
         return cookiePath;
     }
 
     /**
-     * Builds the same 12-lobe wavy "cookie" circle into any rectangle, used by both the avatar
-     * background and the profile photo clipping.
+     * Builds the currently selected SkyGram avatar shape into the given rectangle:
+     * 0 = soft 12-lobe cookie, 1 = circle, 2 = rounded square (squircle).
+     */
+    public static void buildAvatarPath(Path out, float left, float top, float right, float bottom) {
+        if (out == null) {
+            return;
+        }
+        final int shape = getSkyAvatarShape();
+        if (shape == SKY_SHAPE_COOKIE) {
+            buildCookiePath(out, left, top, right, bottom);
+            return;
+        }
+        out.rewind();
+        if (shape == SKY_SHAPE_CIRCLE) {
+            out.addOval(left, top, right, bottom, Path.Direction.CW);
+        } else {
+            final float min = Math.min(right - left, bottom - top);
+            final float r = Math.max(0f, min * 0.30f);
+            out.addRoundRect(left, top, right, bottom, r, r, Path.Direction.CW);
+        }
+    }
+
+    /**
+     * Builds the smooth 12-wave Material You "cookie" outline. The waves are soft: only 3.5% of
+     * the radius, evenly spaced, with no sharp spikes.
      */
     public static void buildCookiePath(Path out, float left, float top, float right, float bottom) {
         if (out == null) {
@@ -897,7 +933,7 @@ public class AvatarDrawable extends Drawable {
         final float ry = (bottom - top) / 2.0f;
         for (int i = 0; i <= steps; i++) {
             double angle = Math.PI * 2.0 * i / steps;
-            float radiusFactor = 0.89f + 0.09f * (float) Math.cos(lobes * angle);
+            float radiusFactor = 0.965f + 0.035f * (float) Math.cos(lobes * angle);
             float x = cx + rx * radiusFactor * (float) Math.cos(angle);
             float y = cy + ry * radiusFactor * (float) Math.sin(angle);
             if (i == 0) {

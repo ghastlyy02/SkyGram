@@ -102,6 +102,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
     private final ArrayList<String> stylePillLabels = new ArrayList<>();
     private final ArrayList<AaBadgeView> aaBadges = new ArrayList<>();
     private final ArrayList<MiniAvatarView> miniAvatars = new ArrayList<>();
+    private final ArrayList<TextView> avatarShapeTexts = new ArrayList<>();
+    private final ArrayList<GradientDrawable> avatarShapeBgs = new ArrayList<>();
+    private final ArrayList<String> avatarShapeLabels = new ArrayList<>();
 
     private FrameLayout rootView;
     private ScrollView scrollView;
@@ -145,51 +148,16 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         scrollView.addView(content, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
 
-        // ---- Fixed top bar: back, capsule with avatar + name, Music/Messages/Search ----
-        topBarRow = createTopBar(context);
-        FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
-        topLp.gravity = Gravity.TOP | Gravity.START;
-        topLp.leftMargin = dp(14);
-        topLp.rightMargin = dp(14);
-        topLp.topMargin = safeTop;
-        rootView.addView(topBarRow, topLp);
+        // ---- Clean top bar: only a round Back button, safely inset ----
+        View backButton = createRoundButton(context, R.drawable.ic_ab_back,
+                LocaleController.getString(R.string.SkyGramBack), this::finishFragment);
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(dp(40), dp(40));
+        backLp.gravity = Gravity.TOP | Gravity.START;
+        backLp.leftMargin = dp(14);
+        backLp.topMargin = safeTop;
+        rootView.addView(backButton, backLp);
 
-        // ---- Scroll-revealed "☁️ SkyGram" pill ----
-        scrollPill = makeText(context, LocaleController.getString(R.string.SkyGramPillTitle), 14f, TEXT_ACCENT, true);
-        scrollPill.setGravity(Gravity.CENTER);
-        scrollPill.setIncludeFontPadding(false);
-        scrollPill.setPadding(dp(16), 0, dp(16), 0);
-        scrollPill.setBackground(makeBg(18f, BG_PILL, true));
-        scrollPill.setElevation(dp(3));
-        scrollPill.setAlpha(0f);
-        scrollPill.setScaleX(0.86f);
-        scrollPill.setScaleY(0.86f);
-        scrollPill.setTranslationY(-dp(10));
-        scrollPill.setClickable(false);
-        scrollPill.setOnClickListener(v -> {
-            if (scrollView != null) {
-                scrollView.smoothScrollTo(0, 0);
-            }
-        });
-        FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
-        pillLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        pillLp.topMargin = safeTop + dp(2);
-        rootView.addView(scrollPill, pillLp);
 
-        scrollView.getViewTreeObserver().addOnScrollChangedListener(() -> {
-            if (scrollView == null) {
-                return;
-            }
-            final boolean show = scrollView.getScrollY() > dp(120);
-            if (show != scrollPillShown) {
-                scrollPillShown = show;
-                animateScrollPill(show);
-            }
-        });
-
-        // ---- Hero: cloud on wavy sky + title + version pill ----
         FrameLayout hero = new FrameLayout(context);
         hero.setClickable(true);
         hero.setFocusable(true);
@@ -232,58 +200,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 0, 0, dp(8), 0, 0));
 
-        // ---- 3 quick links: Канал / Чат / Исходники ----
-        LinearLayout quickRow = new LinearLayout(context);
-        quickRow.setOrientation(LinearLayout.HORIZONTAL);
-        content.addView(quickRow, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, dp(16), dp(12), dp(16), 0));
-        addQuickLink(context, quickRow, R.drawable.msg_filled_menu_channels,
-                R.string.SkyGramQuickChannel, R.string.SkyGramChannelUrl, 0);
-        addQuickLink(context, quickRow, R.drawable.msg_filled_menu_groups,
-                R.string.SkyGramQuickChat, R.string.SkyGramChatUrl, 1);
-        addQuickLink(context, quickRow, R.drawable.msg_share,
-                R.string.SkyGramQuickSource, R.string.SkyGramSourceUrl, 2);
 
-        // ---- Bento 2x2 quick toggles ----
-        LinearLayout bento = new LinearLayout(context);
-        bento.setOrientation(LinearLayout.VERTICAL);
-        content.addView(bento, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, dp(16), dp(12), dp(16), 0));
-
-        final boolean ghostOn = ExteraConfig.getGhostReadMessages()
-                || ExteraConfig.getGhostHideTyping()
-                || ExteraConfig.getGhostHideStories();
-
-        LinearLayout bentoRow1 = new LinearLayout(context);
-        bentoRow1.setOrientation(LinearLayout.HORIZONTAL);
-        bento.addView(bentoRow1, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, 0, 0, 0, 0));
-        addBentoTile(context, bentoRow1, 0, R.string.SkyGramToggleGhost, R.string.SkyGramToggleGhostSub,
-                R.drawable.msg2_secret, ghostOn, value -> {
-                    ExteraConfig.setGhostReadMessages(value);
-                    ExteraConfig.setGhostHideTyping(value);
-                    ExteraConfig.setGhostHideStories(value);
-                });
-        addBentoTile(context, bentoRow1, 1, R.string.SkyGramToggleFast, R.string.SkyGramToggleFastSub,
-                R.drawable.msg_speed_fast, ExteraConfig.getSkyFastMode(),
-                value -> ExteraConfig.setSkyFastMode(value));
-
-        LinearLayout bentoRow2 = new LinearLayout(context);
-        bentoRow2.setOrientation(LinearLayout.HORIZONTAL);
-        bento.addView(bentoRow2, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, 0, dp(10), 0, 0));
-        addBentoTile(context, bentoRow2, 0, R.string.SkyGramToggleRain, R.string.SkyGramToggleRainSub,
-                R.drawable.weather_rainy, ExteraConfig.getSkyRain(),
-                value -> ExteraConfig.setSkyRain(value));
-        addBentoTile(context, bentoRow2, 1, R.string.SkyGramToggleSway, R.string.SkyGramToggleSwaySub,
-                R.drawable.msg2_animations, ExteraConfig.getSkySway(),
-                value -> ExteraConfig.setSkySway(value));
-
-        // ---- "Оформление" card (26dp, Aa cookie, 5 palettes, 3 style pills) ----
         LinearLayout designCard = createCard(context, content, R.string.SkyGramAppearanceTitle, 26f);
         LinearLayout designHeader = (LinearLayout) designCard.getChildAt(0);
         AaBadgeView aaBadge = new AaBadgeView(context);
@@ -291,7 +208,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         designHeader.addView(aaBadge, linearParams(dp(38), dp(38), 0, dp(8), 0, 0, 0));
 
         addPalettePicker(context, designCard);
-        addStylePills(context, designCard);
+        addAvatarShapePicker(context, designCard);
 
         addCompactToggle(context, designCard, R.string.SkyGramSkyTheme, R.drawable.menu_day_mode_solar,
                 ExteraConfig.getSkyTheme(), value -> {
@@ -299,178 +216,22 @@ public class SkyGramPreferencesActivity extends BaseFragment {
                     Theme.refreshThemeColors();
                     refreshPaletteUi();
                 });
-        addCompactToggle(context, designCard, R.string.SkyGramCookieAvatars, R.drawable.filled_profile_photo,
-                ExteraConfig.getCookieAvatars(), value -> ExteraConfig.setCookieAvatars(value));
         addCompactToggle(context, designCard, R.string.SkyGramPlayerSwipe, R.drawable.ic_action_play,
                 ExteraConfig.getSkyPlayerSwipe(), value -> {
                     ExteraConfig.setSkyPlayerSwipe(value);
                     ExteraConfig.setNewPlayerStyle(value);
                 });
-        addCompactToggle(context, designCard, R.string.SkyGramAntiDelete, R.drawable.outline_shield_plain_24,
+
+        // ---- "Призрак и фишки" card ----
+        LinearLayout ghostCard = createCard(context, content, R.string.SkyGramGhostCardTitle, 26f);
+        addCompactToggle(context, ghostCard, R.string.SkyGramGhostRead, R.drawable.msg2_secret,
+                ExteraConfig.getGhostReadMessages(), value -> ExteraConfig.setGhostReadMessages(value));
+        addCompactToggle(context, ghostCard, R.string.SkyGramGhostTyping, R.drawable.msg_speed_fast,
+                ExteraConfig.getGhostHideTyping(), value -> ExteraConfig.setGhostHideTyping(value));
+        addCompactToggle(context, ghostCard, R.string.SkyGramGhostStories, R.drawable.msg_filled_stories,
+                ExteraConfig.getGhostHideStories(), value -> ExteraConfig.setGhostHideStories(value));
+        addCompactToggle(context, ghostCard, R.string.SkyGramAntiDelete, R.drawable.outline_shield_plain_24,
                 ExteraConfig.getAntiDeleteMessages(), value -> ExteraConfig.setAntiDeleteMessages(value));
-        addCompactToggle(context, designCard, R.string.SkyGramFakePentagon, R.drawable.msg_smile_status,
-                ExteraConfig.getFakePentagonStatus(), value -> ExteraConfig.setFakePentagonStatus(value));
-
-        // ---- "Разделы" heading ----
-        TextView sectionsTitle = makeText(context, LocaleController.getString(R.string.SkyGramSectionsTitle), 16f, TEXT_ACCENT, true);
-        content.addView(sectionsTitle, linearParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, dp(22), dp(18), dp(8), dp(6)));
-
-        LinearLayout sections = new LinearLayout(context);
-        sections.setOrientation(LinearLayout.VERTICAL);
-        content.addView(sections, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, dp(16), 0, dp(16), 0));
-
-        // Row 1: tall Профиль + Лента / Защита входа
-        LinearLayout profileRow = new LinearLayout(context);
-        profileRow.setOrientation(LinearLayout.HORIZONTAL);
-        sections.addView(profileRow, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(196), 0, 0, 0, 0, 0));
-
-        LinearLayout profileCard = new LinearLayout(context);
-        profileCard.setOrientation(LinearLayout.VERTICAL);
-        profileCard.setPadding(dp(16), dp(16), dp(16), dp(16));
-        profileCard.setBackground(makeBg(26f, BG_CONTAINER, true));
-        profileCard.setElevation(dp(1));
-        profileCard.setClickable(true);
-        profileCard.setFocusable(true);
-        profileCard.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            springBounce(v);
-            openMyProfile();
-        });
-        MiniAvatarView profileAvatar = new MiniAvatarView(context);
-        miniAvatars.add(profileAvatar);
-        profileCard.addView(profileAvatar, linearParams(dp(50), dp(50), 0, 0, 0, 0, 0));
-        profileCard.addView(new View(context), linearParams(1, 1, 1f, 0, 0, 0, 0));
-        TextView profileTitle = makeText(context, LocaleController.getString(R.string.SkyGramSectionProfile), 15.5f, TEXT_PRIMARY, true);
-        profileCard.addView(profileTitle, linearParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, 0, 0, 0, 0));
-        TextView profileSub = makeText(context, LocaleController.getString(R.string.SkyGramSectionProfileSub), 11.5f, TEXT_SECONDARY, false);
-        profileCard.addView(profileSub, linearParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                0, 0, dp(3), 0, 0));
-        profileRow.addView(profileCard, linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(5), 0));
-
-        LinearLayout profileSide = new LinearLayout(context);
-        profileSide.setOrientation(LinearLayout.VERTICAL);
-        profileRow.addView(profileSide, linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(5), 0, 0, 0));
-
-        LinearLayout feedCard = createActionCard(context, R.string.SkyGramSectionFeed, R.drawable.ic_feed,
-                () -> presentFragment(new FeedActivity()));
-        profileSide.addView(feedCard, linearParams(0, 0, 1f, 0, 0, 0, dp(5)));
-
-        LinearLayout loginCard = createActionCard(context, R.string.SkyGramSectionLogin, R.drawable.outline_header_lock_24,
-                this::openLoginProtection);
-        profileSide.addView(loginCard, linearParams(0, 0, 1f, dp(5), 0, dp(5), 0));
-
-        // Row 2: wide Антивыгорание toggle
-        LinearLayout antiBurnCard = createHorizontalToggleCard(context,
-                R.string.SkyGramSectionAntiBurn, R.string.SkyGramSectionAntiBurnSub,
-                R.drawable.menu_night_mode_24, ExteraConfig.getSkyAntiBurnIn(), value -> {
-                    ExteraConfig.setSkyAntiBurnIn(value);
-                    Theme.refreshThemeColors();
-                    refreshPaletteUi();
-                });
-        sections.addView(antiBurnCard, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(78), 0, 0, dp(10), 0, 0));
-
-        // Row 3: 2x2 Серии / Уведомления / Регион / Значок
-        LinearLayout gridRow1 = new LinearLayout(context);
-        gridRow1.setOrientation(LinearLayout.HORIZONTAL);
-        sections.addView(gridRow1, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(76), 0, 0, dp(10), 0, 0));
-        gridRow1.addView(createActionCard(context, R.string.SkyGramSectionStreaks, R.drawable.filled_fire,
-                this::openMyProfile), linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(5), 0));
-        gridRow1.addView(createActionCard(context, R.string.SkyGramSectionNotifications, R.drawable.msg2_notifications,
-                () -> presentFragment(new NotificationsSettingsActivity())),
-                linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(5), 0, 0, 0));
-
-        LinearLayout gridRow2 = new LinearLayout(context);
-        gridRow2.setOrientation(LinearLayout.HORIZONTAL);
-        sections.addView(gridRow2, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(76), 0, 0, dp(10), 0, 0));
-        gridRow2.addView(createActionCard(context, R.string.SkyGramSectionRegion, R.drawable.msg_language,
-                () -> presentFragment(new LanguageSelectActivity())),
-                linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(5), 0));
-        gridRow2.addView(createActionCard(context, R.string.SkyGramSectionBadge, R.drawable.icon_plane,
-                () -> presentFragment(new AppIconsActivity())),
-                linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(5), 0, 0, 0));
-
-        // Row 4: wide Плагины
-        LinearLayout pluginsCard = createWideActionCard(context, R.string.SkyGramSectionPlugins,
-                R.string.SkyGramSectionPluginsSub, R.drawable.msg_plugins,
-                () -> presentFragment(new PluginsActivity()));
-        sections.addView(pluginsCard, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(78), 0, 0, dp(10), 0, 0));
-
-        // Row 5: wide Смешнявки with easter egg
-        LinearLayout funCard = createWideActionCard(context, R.string.SkyGramSectionFun,
-                R.string.SkyGramSectionFunSub, R.drawable.msg_smile_status,
-                null);
-        sections.addView(funCard, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(84), 0, 0, dp(10), 0, 0));
-        funCard.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            springBounce(v);
-            if (funCard.getTag() instanceof MorphBadgeView) {
-                ((MorphBadgeView) funCard.getTag()).spin();
-            }
-            showRandomQuote();
-            bounceCloud();
-        });
-
-        // ---- SkyGram version card with "Проверить" ----
-        LinearLayout versionCard = new LinearLayout(context);
-        versionCard.setOrientation(LinearLayout.HORIZONTAL);
-        versionCard.setGravity(Gravity.CENTER_VERTICAL);
-        versionCard.setPadding(dp(16), 0, dp(14), 0);
-        versionCard.setBackground(makeBg(26f, BG_CONTAINER, true));
-        versionCard.setElevation(dp(1));
-        sections.addView(versionCard, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(82), 0, 0, dp(12), 0, 0));
-
-        MiniAvatarView versionAvatar = new MiniAvatarView(context);
-        miniAvatars.add(versionAvatar);
-        versionCard.addView(versionAvatar, linearParams(dp(38), dp(38), 0, 0, 0, dp(12), 0));
-
-        LinearLayout versionTexts = new LinearLayout(context);
-        versionTexts.setOrientation(LinearLayout.VERTICAL);
-        versionTexts.addView(makeText(context, LocaleController.getString(R.string.exteraAppName), 16f, TEXT_PRIMARY, true),
-                linearParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        versionTexts.addView(makeText(context, LocaleController.getString(R.string.SkyGramVersionPill), 12f, TEXT_ACCENT, true),
-                linearParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
-        versionCard.addView(versionTexts, linearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(8), 0));
-
-        TextView checkButton = makeText(context, LocaleController.getString(R.string.SkyGramCheckUpdates), 13f, TEXT_ON_ACCENT, true);
-        checkButton.setGravity(Gravity.CENTER);
-        checkButton.setIncludeFontPadding(false);
-        checkButton.setPadding(dp(16), 0, dp(16), 0);
-        checkButton.setBackground(makeBg(18f, BG_ACCENT, false));
-        checkButton.setClickable(true);
-        checkButton.setFocusable(true);
-        checkButton.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            springBounce(v);
-            Toast.makeText(v.getContext(), R.string.SkyGramUpToDate, Toast.LENGTH_SHORT).show();
-        });
-        versionCard.addView(checkButton, linearParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36), 0, 0, 0, 0, 0));
-
-        // ---- Экспорт / Импорт ----
-        LinearLayout exportRow = new LinearLayout(context);
-        exportRow.setOrientation(LinearLayout.HORIZONTAL);
-        sections.addView(exportRow, linearParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46), 0, 0, dp(10), 0, 0));
-        exportRow.addView(createPillButton(context, R.drawable.msg_shareout, R.string.SkyGramExport,
-                () -> PreferencesUtils.getInstance().exportSettings(this)),
-                linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(5), 0));
-        exportRow.addView(createPillButton(context, R.drawable.msg_mini_upload, R.string.SkyGramImport,
-                this::startImportSettingsPicker),
-                linearParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(5), 0, 0, 0));
 
         refreshPaletteUi();
         return rootView;
@@ -853,6 +614,79 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         }
     }
 
+    private void addAvatarShapePicker(Context context, LinearLayout card) {
+        TextView caption = makeText(context, LocaleController.getString(R.string.SkyGramAvatarShape), 13f, TEXT_SECONDARY, true);
+        card.addView(caption, linearParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                0, dp(6), dp(14), 0, dp(6)));
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, 0, 0, dp(6));
+        card.addView(row, linearParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                0, 0, 0, 0, 0));
+
+        final int[] labelRes = {
+                R.string.SkyGramShapeCookie,
+                R.string.SkyGramShapeCircle,
+                R.string.SkyGramShapeSquircle
+        };
+        for (int i = 0; i < labelRes.length; i++) {
+            final int index = i;
+            final String label = LocaleController.getString(labelRes[i]);
+            TextView pill = new TextView(context);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+            pill.setGravity(Gravity.CENTER);
+            pill.setIncludeFontPadding(false);
+            pill.setSingleLine(true);
+            pill.setClickable(true);
+            pill.setFocusable(true);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.RECTANGLE);
+            bg.setCornerRadius(dp(18));
+            pill.setBackground(bg);
+            avatarShapeTexts.add(pill);
+            avatarShapeBgs.add(bg);
+            avatarShapeLabels.add(label);
+            pill.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                springBounce(v);
+                selectAvatarShape(index);
+            });
+            int left = i == 0 ? 0 : dp(4);
+            int right = i == 2 ? 0 : dp(4);
+            row.addView(pill, linearParams(0, dp(36), 1f, left, 0, right, 0));
+        }
+        refreshAvatarShapePills();
+    }
+
+    private void refreshAvatarShapePills() {
+        final int selected = Math.max(0, Math.min(2, ExteraConfig.getSkyAvatarShape()));
+        for (int i = 0; i < avatarShapeTexts.size(); i++) {
+            final boolean sel = i == selected;
+            GradientDrawable bg = avatarShapeBgs.get(i);
+            bg.setColor(sel ? SkyPalette.getPill() : SkyPalette.getSurfaceContainerLow());
+            bg.setStroke(Math.max(1, dp(1)), sel ? SkyPalette.getAccent() : SkyPalette.getOutline());
+            TextView pill = avatarShapeTexts.get(i);
+            pill.setText((sel ? "\u2713 " : "") + avatarShapeLabels.get(i));
+            pill.setTextColor(sel ? SkyPalette.getAccent() : SkyPalette.getTextSecondary());
+            pill.setTypeface(sel ? AndroidUtilities.bold() : AndroidUtilities.regular());
+            pill.invalidate();
+        }
+    }
+
+    private void selectAvatarShape(int index) {
+        if (ExteraConfig.getSkyAvatarShape() == index) {
+            return;
+        }
+        ExteraConfig.setSkyAvatarShape(index);
+        refreshAvatarShapePills();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+    }
+
     private void addStylePills(Context context, LinearLayout card) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1222,6 +1056,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             }
         }
         refreshStylePills();
+        refreshAvatarShapePills();
         for (MorphBadgeView badge : badges) {
             badge.invalidate();
         }
@@ -1435,7 +1270,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             shapePath.rewind();
             for (int i = 0; i <= steps; i++) {
                 double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.89f + 0.09f * (float) Math.cos(12.0 * angle);
+                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
                 float factor = 1f + (cookieFactor - 1f) * m;
                 float x = cx + half * factor * (float) Math.cos(angle);
                 float y = cy + half * factor * (float) Math.sin(angle);
@@ -1524,7 +1359,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final int steps = 120;
             for (int i = 0; i <= steps; i++) {
                 double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.89f + 0.09f * (float) Math.cos(12.0 * angle);
+                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
                 float r = half * cookieFactor;
                 float x = cx + r * (float) Math.cos(angle);
                 float y = cy + r * (float) Math.sin(angle);
@@ -1571,7 +1406,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final int steps = 120;
             for (int i = 0; i <= steps; i++) {
                 double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.89f + 0.09f * (float) Math.cos(12.0 * angle);
+                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
                 float r = half * cookieFactor;
                 float x = cx + r * (float) Math.cos(angle);
                 float y = cy + r * (float) Math.sin(angle);

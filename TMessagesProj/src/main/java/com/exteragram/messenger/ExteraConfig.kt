@@ -458,6 +458,7 @@ var skyFastMode by BooleanPref(false)
 var skySway by BooleanPref(false)
 var skyAntiBurnIn by BooleanPref(false)
 var skyUiStyle by IntegerPref(0)
+var skyAvatarShape by IntegerPref(0)
 
 fun init() {
     loadConfig()

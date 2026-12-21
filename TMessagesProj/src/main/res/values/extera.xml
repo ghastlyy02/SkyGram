@@ -1467,6 +1467,11 @@
     <string name="SkyGramCookieAvatars">Аватарки и кнопки «Печеньки»</string>
     <string name="SkyGramPlayerSwipe">Плеер Material You и свайп-анимации</string>
     <string name="SkyGramGhostCard">Режим Призрака (Невидимка)</string>
+    <string name="SkyGramGhostCardTitle">Призрак и фишки</string>
+    <string name="SkyGramAvatarShape">Форма аватарок</string>
+    <string name="SkyGramShapeCookie">Печенька</string>
+    <string name="SkyGramShapeCircle">Круг</string>
+    <string name="SkyGramShapeSquircle">Squircle</string>
     <string name="SkyGramGhostRead">Не читать сообщения</string>
     <string name="SkyGramGhostTyping">Скрыть «печатает...»</string>
     <string name="SkyGramGhostStories">Не читать истории (Stories)</string>

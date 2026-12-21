@@ -559,13 +559,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(MainTabsUiHelper.isSkyGramPillBar() ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         if (MainTabsUiHelper.isSkyGramPillBar()) {
             skySearchButton = createSkySearchButton(context);
-            FrameLayout.LayoutParams searchLp = new FrameLayout.LayoutParams(dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4), dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4));
+            FrameLayout.LayoutParams searchLp = new FrameLayout.LayoutParams(dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP), dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP));
             searchLp.gravity = Gravity.BOTTOM | Gravity.END;
             searchLp.rightMargin = dp(6);
             searchLp.bottomMargin = navigationBarHeight + dp(10);
@@ -587,24 +587,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private View createSkySearchButton(Context context) {
-        final int full = dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4);
         final int circleSize = dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP);
         FrameLayout button = new FrameLayout(context);
 
-        View circle = new View(context);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(SkyPalette.getPill());
+        bg.setColor(SkyPalette.getSurfaceContainer());
         bg.setStroke(Math.max(1, dp(1)), SkyPalette.getOutline());
-        circle.setBackground(bg);
-        circle.setElevation(dp(2));
-        button.addView(circle, LayoutHelper.createFrame(circleSize, circleSize, Gravity.CENTER));
+        button.setBackground(bg);
+        button.setElevation(dp(2));
+        button.setClipToOutline(true);
 
         ImageView icon = new ImageView(context);
         icon.setImageResource(R.drawable.outline_search_1_24);
         icon.setColorFilter(SkyPalette.getAccent());
         icon.setScaleType(ImageView.ScaleType.CENTER);
-        button.addView(icon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+        button.addView(icon, LayoutHelper.createFrame(circleSize, circleSize, Gravity.CENTER));
 
         button.setContentDescription(LocaleController.getString(R.string.Search));
         button.setOnClickListener(v -> {

@@ -193,8 +193,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final int avTop = Math.max(0, (h - av) / 2);
             backupImageView.layout(iconLeft, avTop, iconLeft + av, avTop + av);
         }
-        final int textLeft = iconLeft + iconSize + dp(8);
-        final int textRight = Math.max(textLeft, w - dp(10));
+        final int textLeft = iconLeft + iconSize + dp(6);
+        final int textRight = Math.max(textLeft, w - dp(8));
         textView.measure(
                 MeasureSpec.makeMeasureSpec(Math.max(0, textRight - textLeft), MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST));
@@ -656,6 +656,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             textView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             textView.setTypeface(AndroidUtilities.bold());
+            textView.setSingleLine(true);
+            textView.setEllipsize(null);
             defaultTextPaint.setTextSize(dp(13));
             textView.setVisibility(INVISIBLE);
             return;
@@ -765,6 +767,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public float measureTextWidth(float textSizeDp) {
         if (labelHidden && !skyPill) {
             return MainTabsUiHelper.getMainTabIconOnlyWidth();
+        }
+        if (skyPill) {
+            final TextPaint paint = textView.getPaint();
+            final float oldSize = paint.getTextSize();
+            paint.setTextSize(dp(textSizeDp));
+            final float width = paint.measureText(textView.getText().toString());
+            paint.setTextSize(oldSize);
+            return width + dp(2);
         }
         if (scaledTextPaint == null) {
             scaledTextPaint = new TextPaint(defaultTextPaint);

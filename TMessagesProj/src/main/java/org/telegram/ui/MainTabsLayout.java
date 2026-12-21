@@ -263,11 +263,11 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             if (sel instanceof MainTabsLayout.Tab) {
                 label = ((MainTabsLayout.Tab) sel).measureTextWidth(13f);
             }
-            selectedWidth = iconSlot + label + dp(14);
+            // Exactly the full word plus the icon: never clips the label.
+            selectedWidth = iconSlot + label + dp(12);
         }
-        float otherWidth = visibleCount > 1 ? (innerWidth - selectedWidth) / (visibleCount - 1) : 0;
-        otherWidth = Math.max(iconSlot, otherWidth);
-        // guarantee that the sum fits into the capsule
+        // Inactive tabs are icon-only, so the capsule stays compact with no empty holes.
+        final float otherWidth = iconSlot;
         float total = selectedWidth + otherWidth * Math.max(0, visibleCount - 1);
         final float scale = total > innerWidth && total > 0 ? innerWidth / total : 1f;
         for (int a = 0; a < childCount; a++) {
@@ -343,7 +343,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                     MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
         }
-        setMeasuredDimension(tabsWidth, height);
+        int compactWidth = 0;
+        for (int a = 0; a < childCount; a++) {
+            compactWidth += Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], skyProgress)));
+        }
+        compactWidth = Math.min(innerWidth, compactWidth);
+        setMeasuredDimension(compactWidth + getPaddingLeft() + getPaddingRight(), height);
         calculateTotalSizesAfterMeasure();
     }
 

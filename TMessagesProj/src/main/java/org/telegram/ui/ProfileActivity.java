@@ -997,6 +997,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean blurEnabled;
 
         public final Path clipPath = new Path();
+        private int clipPathW = -1;
+        private int clipPathH = -1;
+        private int clipPathShape = -1;
+        private float clipPathInset = -1f;
         private final RectF rect = new RectF();
         private final Paint placeholderPaint;
         public boolean drawAvatar = true;
@@ -1167,13 +1171,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             ImageReceiver imageReceiver = animatedEmojiDrawable != null ? animatedEmojiDrawable.getImageReceiver() : this.imageReceiver;
 
             int r = /*isMetaballWorking && !hasStories ? roundRadiusCollapse : */roundRadiusExpand;
+            final int skyShape = AvatarDrawable.getSkyAvatarShape();
             if (r > 0) {
-                clipPath.rewind();
-                AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
-                if (ExteraConfig.getCookieAvatars()) {
-                    AvatarDrawable.buildCookiePath(clipPath, AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.right, AndroidUtilities.rectTmp.bottom);
-                } else {
-                    clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                if (clipPathW != thisWidth || clipPathH != thisHeight
+                        || clipPathShape != skyShape || clipPathInset != inset) {
+                    clipPathW = thisWidth;
+                    clipPathH = thisHeight;
+                    clipPathShape = skyShape;
+                    clipPathInset = inset;
+                    clipPath.rewind();
+                    AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
+                    if (skyShape == AvatarDrawable.SKY_SHAPE_COOKIE || skyShape == AvatarDrawable.SKY_SHAPE_SQUIRCLE) {
+                        AvatarDrawable.buildAvatarPath(clipPath, AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.right, AndroidUtilities.rectTmp.bottom);
+                    } else {
+                        clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                    }
                 }
                 canvas.clipPath(clipPath);
             }
@@ -1212,11 +1224,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 imageReceiver.setAlpha(wasAlpha * alpha);
                 if (drawAvatar) {
                     int wasRadius = imageReceiver.getRoundRadius()[0];
-                    if (shouldDrawBlur) {
+                    final boolean zeroRadius = r > 0 && skyShape != AvatarDrawable.SKY_SHAPE_CIRCLE;
+                    if (shouldDrawBlur || zeroRadius) {
                         imageReceiver.setRoundRadius(0);
                     }
                     imageReceiver.draw(canvas);
-                    if (shouldDrawBlur) {
+                    if (shouldDrawBlur || zeroRadius) {
                         imageReceiver.setRoundRadius(wasRadius);
                     }
                 }
