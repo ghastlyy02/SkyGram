@@ -52,6 +52,7 @@ import com.exteragram.messenger.utils.ui.ProfileUiHelper;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -487,14 +488,15 @@ public class ProfileActionsView extends View {
             return;
         }
 
-        final boolean themeColors = !hasColorById && Theme.isCurrentThemeMonet(resourcesProvider);
-        final float useFilledWhiteIcon = getFilledIconProgress(themeColors || isButtonColorLight());
+        final boolean skyTonal = !hasColorById && ExteraConfig.getSkyTheme();
+        final boolean themeColors = !hasColorById && !skyTonal && Theme.isCurrentThemeMonet(resourcesProvider);
+        final float useFilledWhiteIcon = skyTonal ? 0f : getFilledIconProgress(themeColors || isButtonColorLight());
         final boolean dark = Theme.isCurrentThemeDark();
         final int filledColor = ColorUtils.blendARGB(textColor, Color.WHITE, parentExpanded);
-        final int contentColor = ColorUtils.blendARGB(themeColors ? MonetUtils.getOnSecondaryContainerColor(dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider), filledColor, useFilledWhiteIcon);
-        final int labelColor = hasColorById ? filledColor : ColorUtils.blendARGB(Theme.getColor(Theme.key_profile_title, resourcesProvider), Color.WHITE, parentExpanded);
-        final int containerColor = themeColors ? ColorUtils.blendARGB(MonetUtils.getSecondaryContainerColor(dark), paint.getColor(), useFilledWhiteIcon) : paint.getColor();
-        final boolean drawGradient = !themeColors && radialGradient != null;
+        final int contentColor = skyTonal ? SkyPalette.getAccent() : ColorUtils.blendARGB(themeColors ? MonetUtils.getOnSecondaryContainerColor(dark) : Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider), filledColor, useFilledWhiteIcon);
+        final int labelColor = skyTonal ? SkyPalette.getAccent() : (hasColorById ? filledColor : ColorUtils.blendARGB(Theme.getColor(Theme.key_profile_title, resourcesProvider), Color.WHITE, parentExpanded));
+        final int containerColor = skyTonal ? SkyPalette.getPill() : (themeColors ? ColorUtils.blendARGB(MonetUtils.getSecondaryContainerColor(dark), paint.getColor(), useFilledWhiteIcon) : paint.getColor());
+        final boolean drawGradient = !themeColors && !skyTonal && radialGradient != null;
 
         final int stateLayerColor = ProfileUiHelper.getStateLayerColor(contentColor);
         for (int i = 0; i < c; i++) {
@@ -505,13 +507,13 @@ public class ProfileActionsView extends View {
             final float alpha = action.getAlpha() * containerAlpha;
             final float r = action.containerRadius;
 
-            if (glassFactory != null) {
+            if (glassFactory != null && !skyTonal) {
                 Arrays.fill(radii, action.containerRadiusInView);
                 drawGlass(canvas, action.containerInView, radii, alpha);
             }
             canvas.save();
             canvas.concat(action.layoutMatrix);
-            if (glassFactory == null) {
+            if (glassFactory == null || skyTonal) {
                 containerPaint.setColor(containerColor);
                 containerPaint.setAlpha((int) (Color.alpha(containerColor) * alpha * (drawGradient ? 0.1f : 1f)));
                 canvas.drawRoundRect(action.container, r, r, containerPaint);

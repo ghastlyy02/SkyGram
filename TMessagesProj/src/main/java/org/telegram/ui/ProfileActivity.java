@@ -44,6 +44,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -239,6 +240,7 @@ import org.telegram.ui.ActionBar.SimpleActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -327,6 +329,7 @@ import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
+import org.telegram.ui.Components.SkyCardDrawable;
 import org.telegram.ui.Components.ReplaceableIconDrawable;
 import org.telegram.ui.Components.ScamDrawable;
 import org.telegram.ui.Components.ShareAlert;
@@ -1167,7 +1170,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (r > 0) {
                 clipPath.rewind();
                 AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
-                clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                if (ExteraConfig.getCookieAvatars()) {
+                    AvatarDrawable.buildCookiePath(clipPath, AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top, AndroidUtilities.rectTmp.right, AndroidUtilities.rectTmp.bottom);
+                } else {
+                    clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
+                }
                 canvas.clipPath(clipPath);
             }
 
@@ -1344,6 +1351,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public RadialGradient backgroundGradient;
         public final Matrix backgroundGradientMatrix = new Matrix();
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint skyBannerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private LinearGradient skyBannerGradient;
+        private int skyBannerWidth, skyBannerHeight, skyBannerColor1, skyBannerColor2, skyBannerColor3;
 
         public void setBackgroundColorId(MessagesController.PeerColor peerColor, boolean animated) {
             if (peerColor != null) {
@@ -1477,13 +1487,35 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (y1 != 0) {
                 paint.setColor(currentColor);
                 updateBackgroundPaint();
-                final float progressToGradient = (playProfileAnimation == 0 ? 1f : avatarAnimationProgress) * hasColorAnimated.set(hasColorById);
-                if (progressToGradient < 1) {
-                    canvas.drawRect(0, 0, getMeasuredWidth(), y1, paint);
-                }
-                if (progressToGradient > 0) {
-                    backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
-                    canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                if (isSkyBanner()) {
+                    final int bannerWidth = getMeasuredWidth();
+                    final int color1 = SkyPalette.getHeroStart();
+                    final int color2 = SkyPalette.getHeroEnd();
+                    final int color3 = getThemedColor(Theme.key_windowBackgroundGray);
+                    if (skyBannerGradient == null || skyBannerWidth != bannerWidth || skyBannerHeight != y1
+                            || skyBannerColor1 != color1 || skyBannerColor2 != color2 || skyBannerColor3 != color3) {
+                        skyBannerWidth = bannerWidth;
+                        skyBannerHeight = y1;
+                        skyBannerColor1 = color1;
+                        skyBannerColor2 = color2;
+                        skyBannerColor3 = color3;
+                        skyBannerGradient = new LinearGradient(0, 0, 0, y1,
+                                new int[]{color1, color2, color3},
+                                new float[]{0f, 0.62f, 1f},
+                                Shader.TileMode.CLAMP);
+                        skyBannerPaint.setShader(skyBannerGradient);
+                        skyBannerPaint.setDither(true);
+                    }
+                    canvas.drawRect(0, 0, bannerWidth, y1, skyBannerPaint);
+                } else {
+                    final float progressToGradient = (playProfileAnimation == 0 ? 1f : avatarAnimationProgress) * hasColorAnimated.set(hasColorById);
+                    if (progressToGradient < 1) {
+                        canvas.drawRect(0, 0, getMeasuredWidth(), y1, paint);
+                    }
+                    if (progressToGradient > 0) {
+                        backgroundPaint.setAlpha((int) (0xFF * progressToGradient));
+                        canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
+                    }
                 }
                 if (hasEmoji && !capturing) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
@@ -6988,7 +7020,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else {
             statusColor = getThemedColor(Theme.key_actionBarDefaultSubtitle);
         }
-        onlineTextView.setTextColor(ColorUtils.blendARGB(applyPeerColor(statusColor, true, online), 0xB3FFFFFF, value));
+        onlineTextView.setTextColor(isSkyBanner()
+                ? Theme.multAlpha(SkyPalette.getAccent(), 0.78f)
+                : ColorUtils.blendARGB(applyPeerColor(statusColor, true, online), 0xB3FFFFFF, value));
         if (extraHeight > getHeaderOnlyExtraHeight()) {
             nameTextView.setPivotY(AndroidUtilities.lerp(0, nameTextView.getMeasuredHeight(), value));
             nameTextView.setScaleX(AndroidUtilities.lerp(1f + 0.12f * diff, 1.38f, value));
@@ -7000,8 +7034,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             showStatusButton.setBackgroundColor(ColorUtils.blendARGB(Theme.multAlpha(Theme.adaptHSV(actionBarBackgroundColor, +0.18f, -0.1f), 0.5f), 0x23ffffff, currentExpandAnimatorValue));
         }
 
-        nameTextView.setTextColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_profile_title), Color.WHITE, currentExpandAnimatorValue));
-        actionBar.setItemsColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarDefaultIcon), Color.WHITE, value), false);
+        nameTextView.setTextColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_profile_title), Color.WHITE, currentExpandAnimatorValue)));
+        actionBar.setItemsColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarDefaultIcon), Color.WHITE, value)), false);
         actionBar.setMenuOffsetSuppressed(true);
 
         avatarImage.setForegroundAlpha(value);
@@ -8563,6 +8597,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (sharedMediaLayout != null) {
             sharedMediaLayout.setSimpleMenuItemsAllowed(mediaHeaderVisible, animated, animated && !optionsSwap);
         }
+    }
+
+    /** Whether the pastel sky cover banner replaces the regular colored profile header. */
+    private boolean isSkyBanner() {
+        return ExteraConfig.getProfileBanner() && !Theme.isCurrentThemeDark();
     }
 
     /** The color of the status by its kind (a theme key in its tag), over the colored header. */
@@ -12880,13 +12919,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusColor = getThemedColor(Theme.key_actionBarDefaultSubtitle);
             }
-            onlineTextView.setTextColor(ColorUtils.blendARGB(applyPeerColor(statusColor, true, isOnline[0]), 0xB3FFFFFF, currentExpandAnimatorValue));
+            onlineTextView.setTextColor(isSkyBanner()
+                    ? Theme.multAlpha(SkyPalette.getAccent(), 0.78f)
+                    : ColorUtils.blendARGB(applyPeerColor(statusColor, true, isOnline[0]), 0xB3FFFFFF, currentExpandAnimatorValue));
         }
         if (showStatusButton != null) {
             showStatusButton.setBackgroundColor(ColorUtils.blendARGB(Theme.multAlpha(Theme.adaptHSV(actionBarBackgroundColor, +0.18f, -0.1f), 0.5f), 0x23ffffff, currentExpandAnimatorValue));
         }
         if (actionBar != null) {
-            actionBar.setItemsColor(ColorUtils.blendARGB(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_actionBarDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), mediaHeaderAnimationProgress), false);
+            actionBar.setItemsColor(isSkyBanner() ? SkyPalette.getAccent() : ColorUtils.blendARGB(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_actionBarDefaultIcon), getThemedColor(Theme.key_actionBarActionModeDefaultIcon), mediaHeaderAnimationProgress), false);
             actionBar.setItemsBackgroundColor(ColorUtils.blendARGB(peerColor != null ? Theme.ACTION_BAR_WHITE_SELECTOR_COLOR : peerColor != null ? 0x20ffffff : getThemedColor(Theme.key_avatar_actionBarSelectorBlue), getThemedColor(Theme.key_actionBarActionModeDefaultSelector), mediaHeaderAnimationProgress), false);
         }
         if (verifiedDrawable != null) {
@@ -12900,7 +12941,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             verifiedCheckDrawable.setColorFilter(AndroidUtilities.getOffsetColor(color1, color2, mediaHeaderAnimationProgress, 1.0f), PorterDuff.Mode.MULTIPLY);
         }
         if (nameTextView != null) {
-            nameTextView.setTextColor(ColorUtils.blendARGB(ColorUtils.blendARGB(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_profile_title), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress), Color.WHITE, currentExpandAnimatorValue));
+            nameTextView.setTextColor(isSkyBanner() ? SkyPalette.getAccent() : ColorUtils.blendARGB(ColorUtils.blendARGB(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_profile_title), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress), Color.WHITE, currentExpandAnimatorValue));
         }
         if (autoDeletePopupWrapper != null && autoDeletePopupWrapper.textView != null) {
             autoDeletePopupWrapper.textView.invalidate();
@@ -14374,6 +14415,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        private boolean isSkyCardRow(int position) {
+            return position >= 0 && (position == phoneRow || position == numberRow || position == usernameRow
+                    || position == setUsernameRow || position == idDcRow || position == userInfoRow
+                    || position == bioRow || position == channelInfoRow);
+        }
+
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             boolean needsDivider = false;
@@ -14387,6 +14434,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 {
                     needsDivider = true;
                 }
+            }
+
+            final boolean skyCardRow = ExteraConfig.getProfileM3Cards() && isSkyCardRow(position);
+            if (skyCardRow) {
+                needsDivider = false;
+                if (!(holder.itemView.getBackground() instanceof SkyCardDrawable)) {
+                    holder.itemView.setBackground(new SkyCardDrawable());
+                }
+            } else if (holder.itemView.getBackground() instanceof SkyCardDrawable) {
+                holder.itemView.setBackground(null);
             }
 
             switch (holder.getItemViewType()) {
@@ -18240,8 +18297,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         ACTIONBAR_HEADER_PROGRESS.set(actionBar, mediaHeaderAnimationProgress);
         if (mediaHeaderAnimationProgress <= 0 && currentExpandAnimatorValue > 0) {
-            nameTextView.setTextColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_profile_title), Color.WHITE, currentExpandAnimatorValue));
-            actionBar.setItemsColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarDefaultIcon), Color.WHITE, currentExpandAnimatorValue), false);
+            nameTextView.setTextColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_profile_title), Color.WHITE, currentExpandAnimatorValue)));
+            actionBar.setItemsColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarDefaultIcon), Color.WHITE, currentExpandAnimatorValue)), false);
         }
     }
 
@@ -18262,10 +18319,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             scamDrawable.setColor(getThemedColor(Theme.key_avatar_subtitleInProfileBlue));
                         }
                         if (nameTextView != null) {
-                            nameTextView.setTextColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_profile_title));
+                            nameTextView.setTextColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_profile_title)));
                         }
                         if (actionBar != null) {
-                            actionBar.setItemsColor(peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_actionBarDefaultIcon), false);
+                            actionBar.setItemsColor(isSkyBanner() ? SkyPalette.getAccent() : (peerColor != null ? profileColorTheme.getHeaderContentColor(currentExpandAnimatorValue) : getThemedColor(Theme.key_actionBarDefaultIcon)), false);
                             actionBar.setItemsBackgroundColor(peerColor != null ? 0x20ffffff : getThemedColor(Theme.key_avatar_actionBarSelectorBlue), false);
                         }
         //                if (sharedMediaLayout != null) {

@@ -1485,4 +1485,10 @@
         <item>Material You смотрит на тебя с одобрением 😌</item>
         <item>Режим Призрака активирован. Тебя не видно 👻</item>
     </string-array>
+    <string name="SkyGramBack">Назад</string>
+    <string name="SkyGramEditionPill">Sky Edition • Material You</string>
+    <string name="SkyGramPaletteCloudDawn">Облачный рассвет</string>
+    <string name="SkyGramPaletteSkyAzure">Небесная лазурь</string>
+    <string name="SkyGramPaletteSoftIce">Мягкий лёд</string>
+    <string name="SkyGramPaletteNightSky">Ночное небо</string>
 </resources>

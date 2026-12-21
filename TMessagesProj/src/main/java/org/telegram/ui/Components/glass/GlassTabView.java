@@ -30,6 +30,7 @@ import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.IconPackType;
 import com.exteragram.messenger.icons.IconManager;
 import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
@@ -44,6 +45,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.AvatarDrawable;
@@ -204,7 +206,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 scale = 1f;
             } else {
                 final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                if (BottomNavigationBar.floating() && ExteraConfig.getSkyTheme()) {
+                    paintCounterBackground.setColor(Theme.multAlpha(SkyPalette.getPill(), alpha));
+                } else {
+                    paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                }
                 tmpRectF.set(0, 0, viewWidth, getHeight());
                 scale = MainTabsUiHelper.getSelectedBackgroundScale(selectedFactor);
             }

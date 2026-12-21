@@ -5,28 +5,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Fluffy white cloud inside the 66dp adaptive-icon safe zone (21..87). -->
+    <!-- Symmetric plump cloud, centered at (54,54) and inside the 62dp safe circle. -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M37,70 L71,70 A11,11 0 0 0 71,48 L37,48 A11,11 0 0 0 37,70 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,30 A14,14 0 1 0 54,58 A14,14 0 1 0 54,30 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M41,40 A10,10 0 1 0 41,60 A10,10 0 1 0 41,40 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M67,39 A11,11 0 1 0 67,61 A11,11 0 1 0 67,39 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M32,52 A7,7 0 1 0 32,66 A7,7 0 1 0 32,52 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M76,52 A7,7 0 1 0 76,66 A7,7 0 1 0 76,52 Z" />
+        android:pathData="M37,72.8 C30.7,72.8 25.6,67.7 25.6,61.4 C25.6,54.9 30.8,49.8 37.2,49.9 C39,40.9 46,35.2 54,35.2 C62,35.2 69,40.9 70.8,49.9 C77.2,49.8 82.4,54.9 82.4,61.4 C82.4,67.7 77.3,72.8 71,72.8 Z" />
 
-    <!-- Sky-blue paper plane centered inside the cloud. -->
+    <!-- Centered Telegram paper plane. -->
     <path
         android:fillColor="#FF0B67A3"
-        android:pathData="M77,40 L43,56 L55,57 L54,66 L61,61 L70,64 Z" />
+        android:pathData="M42,46 L66,54 L42,62 L45.5,55 L57,54 L45.5,53 Z" />
 </vector>

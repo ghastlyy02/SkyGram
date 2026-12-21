@@ -20,7 +20,7 @@ const val SHOW = 0
 const val HIDE = 1
 const val FLOATING = 2
 
-private var mode = SHOW
+private var mode = FLOATING
 
 fun getMode(): Int = mode.coerceIn(SHOW, FLOATING).also { mode = it }
 fun setMode(value: Int) { mode = value; getMode() }

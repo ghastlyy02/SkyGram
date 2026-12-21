@@ -861,25 +861,37 @@ public class AvatarDrawable extends Drawable {
         if (cookiePath == null || cookiePathSize != size) {
             cookiePath = new Path();
             cookiePathSize = size;
-            final int lobes = 12;
-            final int steps = 288;
-            final float cx = size / 2.0f;
-            final float cy = size / 2.0f;
-            final float baseRadius = size * 0.445f;
-            final float amplitude = size * 0.045f;
-            for (int i = 0; i <= steps; i++) {
-                double angle = Math.PI * 2.0 * i / steps;
-                float r = baseRadius + amplitude * (float) Math.cos(lobes * angle);
-                float x = cx + r * (float) Math.cos(angle);
-                float y = cy + r * (float) Math.sin(angle);
-                if (i == 0) {
-                    cookiePath.moveTo(x, y);
-                } else {
-                    cookiePath.lineTo(x, y);
-                }
-            }
-            cookiePath.close();
+            buildCookiePath(cookiePath, 0, 0, size, size);
         }
         return cookiePath;
+    }
+
+    /**
+     * Builds the same 12-lobe wavy "cookie" circle into any rectangle, used by both the avatar
+     * background and the profile photo clipping.
+     */
+    public static void buildCookiePath(Path out, float left, float top, float right, float bottom) {
+        if (out == null) {
+            return;
+        }
+        out.rewind();
+        final int lobes = 12;
+        final int steps = 288;
+        final float cx = (left + right) / 2.0f;
+        final float cy = (top + bottom) / 2.0f;
+        final float rx = (right - left) / 2.0f;
+        final float ry = (bottom - top) / 2.0f;
+        for (int i = 0; i <= steps; i++) {
+            double angle = Math.PI * 2.0 * i / steps;
+            float radiusFactor = 0.89f + 0.09f * (float) Math.cos(lobes * angle);
+            float x = cx + rx * radiusFactor * (float) Math.cos(angle);
+            float y = cy + ry * radiusFactor * (float) Math.sin(angle);
+            if (i == 0) {
+                out.moveTo(x, y);
+            } else {
+                out.lineTo(x, y);
+            }
+        }
+        out.close();
     }
 }

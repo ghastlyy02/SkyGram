@@ -26,6 +26,7 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -68,6 +69,7 @@ import com.exteragram.messenger.GlassOutlineStyle;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.debug.DebugActivity;
 import com.exteragram.messenger.preferences.MainPreferencesActivity;
+import com.exteragram.messenger.preferences.utils.IconShapeHelper;
 import com.exteragram.messenger.utils.AppUtils;
 import com.exteragram.messenger.utils.ui.tabs.HideOnScrollTracker;
 import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
@@ -1466,6 +1468,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             private LinearGradient gradient, strokeGradient;
             private final Matrix matrix = new Matrix();
             private int topColor, bottomColor;
+            private Path cookiePath;
+            private float cookiePathWidth, cookiePathHeight;
 
             public Background() {
                 strokePaint.setStyle(Paint.Style.STROKE);
@@ -1499,20 +1503,27 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void draw(@NonNull Canvas canvas) {
-                final float r = dp(10);
-                AndroidUtilities.rectTmp.set(getBounds());
-                matrix.reset();
-                matrix.postTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                final var bounds = getBounds();
+                if (bounds.isEmpty()) {
+                    return;
+                }
+                final float widthDp = bounds.width() / AndroidUtilities.density;
+                final float heightDp = bounds.height() / AndroidUtilities.density;
+                if (cookiePath == null || cookiePathWidth != widthDp || cookiePathHeight != heightDp) {
+                    cookiePathWidth = widthDp;
+                    cookiePathHeight = heightDp;
+                    cookiePath = IconShapeHelper.INSTANCE.getCookieShapePath(widthDp, heightDp);
+                }
+                final int save = canvas.save();
+                canvas.translate(bounds.left, bounds.top);
+                canvas.drawPath(cookiePath, paint);
 
                 if (border) {
                     final float sw = dp(1);
                     strokePaint.setStrokeWidth(sw);
-                    matrix.reset();
-                    matrix.postTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
-                    AndroidUtilities.rectTmp.inset(sw / 2.0f, sw / 2.0f);
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, strokePaint);
+                    canvas.drawPath(cookiePath, strokePaint);
                 }
+                canvas.restoreToCount(save);
             }
 
             @Override
