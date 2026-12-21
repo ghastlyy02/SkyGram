@@ -15,6 +15,7 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -654,7 +655,9 @@ public class AvatarDrawable extends Drawable {
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
             AndroidUtilities.rectTmp.set(0, 0, size, size);
-            if (roundRadius == 0) {
+            if (ExteraConfig.getCookieAvatars() && roundRadius != 0) {
+                canvas.drawPath(getCookiePath(size), backgroundPaint);
+            } else if (roundRadius == 0) {
                 canvas.drawRect(AndroidUtilities.rectTmp, backgroundPaint);
             } else if (roundRadius > 0) {
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, backgroundPaint);
@@ -846,5 +849,37 @@ public class AvatarDrawable extends Drawable {
 
     public void setRoundRadius(int roundRadius) {
         this.roundRadius = roundRadius;
+    }
+
+    private Path cookiePath;
+    private float cookiePathSize;
+
+    /**
+     * Wavy "cookie" circle shape (Material You scalloped circle) used by default for avatars.
+     */
+    private Path getCookiePath(float size) {
+        if (cookiePath == null || cookiePathSize != size) {
+            cookiePath = new Path();
+            cookiePathSize = size;
+            final int lobes = 12;
+            final int steps = 288;
+            final float cx = size / 2.0f;
+            final float cy = size / 2.0f;
+            final float baseRadius = size * 0.445f;
+            final float amplitude = size * 0.045f;
+            for (int i = 0; i <= steps; i++) {
+                double angle = Math.PI * 2.0 * i / steps;
+                float r = baseRadius + amplitude * (float) Math.cos(lobes * angle);
+                float x = cx + r * (float) Math.cos(angle);
+                float y = cy + r * (float) Math.sin(angle);
+                if (i == 0) {
+                    cookiePath.moveTo(x, y);
+                } else {
+                    cookiePath.lineTo(x, y);
+                }
+            }
+            cookiePath.close();
+        }
+        return cookiePath;
     }
 }

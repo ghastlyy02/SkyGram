@@ -26,6 +26,7 @@ import android.text.TextUtils
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.PathParser
+import com.exteragram.messenger.cookieAvatars
 import com.exteragram.messenger.useSystemIconShape
 import org.telegram.messenger.AndroidUtilities.dpf2
 import org.telegram.messenger.FileLog
@@ -43,7 +44,33 @@ object IconShapeHelper {
     private val scratchRect = RectF()
     private val scratchMatrix = Matrix()
 
+    @JvmOverloads
+    fun getCookieShapePath(width: Float, height: Float = width): Path {
+        val targetW = dpf2(width)
+        val targetH = dpf2(height)
+        val path = Path()
+        if (targetW <= 0f || targetH <= 0f) return path
+        val lobes = 12
+        val steps = 288
+        val cx = targetW / 2f
+        val cy = targetH / 2f
+        val baseRadius = min(targetW, targetH) * 0.445f
+        val amplitude = min(targetW, targetH) * 0.045f
+        for (i in 0..steps) {
+            val angle = Math.PI * 2.0 * i / steps
+            val r = baseRadius + amplitude * kotlin.math.cos(lobes * angle).toFloat()
+            val x = cx + r * kotlin.math.cos(angle).toFloat()
+            val y = cy + r * kotlin.math.sin(angle).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return path
+    }
+
     fun getFinalIconShapePath(width: Float, height: Float, cornerRadius: Float = 0f): Path {
+        if (cookieAvatars) {
+            return getCookieShapePath(width, height)
+        }
         val useSystem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && useSystemIconShape
 
         if (useSystem && !cacheInitialized) {
