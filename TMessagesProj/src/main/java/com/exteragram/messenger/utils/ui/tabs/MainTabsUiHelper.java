@@ -144,7 +144,13 @@ public final class MainTabsUiHelper {
         if (tabsView.getPaddingBottom() != paddingBottom) {
             tabsView.setPadding(tabsView.getPaddingLeft(), tabsView.getPaddingTop(), tabsView.getPaddingRight(), paddingBottom);
         }
-        wrapper.setPadding(leftInset, 0, rightInset + (isSkyGramPillBar() ? dp(SKY_BAR_SEARCH_GAP_DP) : 0), isMaterial3NavigationBar() ? 0 : bottomInset);
+        // For the SkyGram pill bar the capsule and the round search button share one centered
+        // row, so the wrapper keeps no side padding; the row owns the safe side insets.
+        wrapper.setPadding(
+                isSkyGramPillBar() ? 0 : leftInset,
+                0,
+                isSkyGramPillBar() ? 0 : rightInset,
+                isMaterial3NavigationBar() ? 0 : bottomInset);
     }
 
     public static void applyTabsVisibilityScale(View wrapper, View tabsView, float scale) {

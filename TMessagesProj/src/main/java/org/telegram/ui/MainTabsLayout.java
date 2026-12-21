@@ -3,7 +3,6 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -13,7 +12,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -246,8 +244,22 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     private int skyVisibleMask = -1;
     private int skyLastInnerWidth = -1;
     private float skyProgress = 1f;
-    private ValueAnimator skyAnimator;
+    private SpringAnimation skySpring;
     private final Paint skyPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private static final FloatPropertyCompat<MainTabsLayout> SKY_PROGRESS = new FloatPropertyCompat<>("skyProgress") {
+        @Override
+        public float getValue(MainTabsLayout layout) {
+            return layout.skyProgress;
+        }
+
+        @Override
+        public void setValue(MainTabsLayout layout, float value) {
+            layout.skyProgress = value;
+            layout.requestLayout();
+            layout.invalidate();
+        }
+    };
 
     private float[] computeSkyWidths(int childCount, int mask, int selected, int innerWidth) {
         final float[] out = new float[childCount];
@@ -315,11 +327,15 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 }
             }
         }
+        // The final widths (icon + full label for the selected tab, icon-only for the rest) are
+        // resolved once here, before any animation starts. Subsequent layout passes with the same
+        // target are no-ops, so the pill can never jump or thicken after the animation completes.
         if (mask != skyVisibleMask || selected != skyTargetSelected || innerWidth != skyLastInnerWidth) {
             final boolean firstLayout = skyVisibleMask == -1;
+            final float progress = skyProgressClamped();
             final float[] current = new float[childCount];
             for (int a = 0; a < childCount; a++) {
-                current[a] = lerp(skyFromWidths[a], skyToWidths[a], skyProgress);
+                current[a] = lerp(skyFromWidths[a], skyToWidths[a], progress);
             }
             final float[] target = computeSkyWidths(childCount, mask, selected, innerWidth);
             if (firstLayout) {
@@ -330,42 +346,55 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 System.arraycopy(current, 0, skyFromWidths, 0, childCount);
                 System.arraycopy(target, 0, skyToWidths, 0, childCount);
                 skyProgress = 0f;
-                startSkyAnimator();
+                startSkySpring();
             }
             skyVisibleMask = mask;
             skyTargetSelected = selected;
             skyLastInnerWidth = innerWidth;
         }
+        final float progress = skyProgressClamped();
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
-            final int w = (mask & (1 << a)) == 0 ? 0 : Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], skyProgress)));
+            final int w = (mask & (1 << a)) == 0 ? 0 : Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], progress)));
             child.measure(
                     MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
         }
         int compactWidth = 0;
         for (int a = 0; a < childCount; a++) {
-            compactWidth += Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], skyProgress)));
+            if ((mask & (1 << a)) != 0) {
+                compactWidth += Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], progress)));
+            }
         }
         compactWidth = Math.min(innerWidth, compactWidth);
         setMeasuredDimension(compactWidth + getPaddingLeft() + getPaddingRight(), height);
         calculateTotalSizesAfterMeasure();
     }
 
-    private void startSkyAnimator() {
-        if (skyAnimator != null) {
-            skyAnimator.cancel();
+    /** Progress is never allowed past 1, so the selected pill never overshoots its target width. */
+    private float skyProgressClamped() {
+        return Math.max(0f, Math.min(1f, skyProgress));
+    }
+
+    private void startSkySpring() {
+        if (skySpring != null) {
+            skySpring.cancel();
         }
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(480L);
-        animator.setInterpolator(new OvershootInterpolator(0.9f));
-        animator.addUpdateListener(animation -> {
-            skyProgress = (float) animation.getAnimatedValue();
-            requestLayout();
-            invalidate();
-        });
-        skyAnimator = animator;
-        animator.start();
+        skySpring = new SpringAnimation(this, SKY_PROGRESS);
+        skySpring.setSpring(new SpringForce(1f)
+                .setStiffness(SpringForce.STIFFNESS_MEDIUM)
+                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
+        skySpring.setStartValue(0f);
+        skySpring.start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (skySpring != null) {
+            skySpring.cancel();
+            skySpring = null;
+        }
     }
 
     private View findSkySelectedTab() {
@@ -504,7 +533,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         }
         if (skyBar) {
             // Measured widths are resolved in onMeasure: the newly selected tab expands with a
-            // spring (OvershootInterpolator) while the remaining tabs compress to icon-only slots.
+            // single retargetable spring while the remaining tabs compress to icon-only slots.
             requestLayout();
             invalidate();
         }

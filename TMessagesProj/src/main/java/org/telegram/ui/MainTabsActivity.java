@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -159,6 +160,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
+    private LinearLayout skyBarRow;
     private View skySearchButton;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -557,20 +559,38 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         contentView.addView(fadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
 
+        final boolean skyPillBar = MainTabsUiHelper.isSkyGramPillBar();
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(MainTabsUiHelper.isSkyGramPillBar() ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(skyPillBar ? LayoutHelper.WRAP_CONTENT : LayoutHelper.MATCH_PARENT, MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
-        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
-        if (MainTabsUiHelper.isSkyGramPillBar()) {
+        if (skyPillBar) {
+            // A single centered group: compact capsule + 8dp gap + round 48dp search button.
+            // Because both live in one row, resizing the capsule shifts the search button
+            // in lockstep and nothing can overlap or stick to the screen edge.
+            skyBarRow = new LinearLayout(context);
+            skyBarRow.setOrientation(LinearLayout.HORIZONTAL);
+            skyBarRow.setGravity(Gravity.BOTTOM | Gravity.CENTER_VERTICAL);
+            skyBarRow.setClipToPadding(false);
+            skyBarRow.setClipChildren(false);
+            skyBarRow.addView(tabsViewWrapper, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
             skySearchButton = createSkySearchButton(context);
-            FrameLayout.LayoutParams searchLp = new FrameLayout.LayoutParams(dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP), dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP));
-            searchLp.gravity = Gravity.BOTTOM | Gravity.END;
-            searchLp.rightMargin = dp(6);
-            searchLp.bottomMargin = navigationBarHeight + dp(10);
-            skySearchButton.setLayoutParams(searchLp);
-            contentView.addView(skySearchButton);
+            LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
+                    dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP), dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP));
+            searchLp.gravity = Gravity.BOTTOM;
+            searchLp.leftMargin = dp(8);
+            searchLp.bottomMargin = navigationBarHeight + dp(8);
+            skyBarRow.addView(skySearchButton, searchLp);
+
+            FrameLayout.LayoutParams rowLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            contentView.addView(skyBarRow, rowLp);
+        } else {
+            contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
         }
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
@@ -1250,13 +1270,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         if (skySearchButton != null) {
             ViewGroup.LayoutParams raw = skySearchButton.getLayoutParams();
-            if (raw instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) raw;
-                int wanted = navigationBarHeight + dp(10);
-                if (slp.bottomMargin != wanted || slp.rightMargin != dp(6) + insetRight) {
+            if (raw instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) raw;
+                int wanted = navigationBarHeight + dp(8);
+                if (slp.bottomMargin != wanted) {
                     slp.bottomMargin = wanted;
-                    slp.rightMargin = dp(6) + insetRight;
                     skySearchButton.setLayoutParams(slp);
+                }
+            }
+            if (skyBarRow != null) {
+                int hPad = dp(8);
+                int wantedLeft = systemInsets.left + hPad;
+                int wantedRight = systemInsets.right + hPad;
+                if (skyBarRow.getPaddingLeft() != wantedLeft || skyBarRow.getPaddingRight() != wantedRight) {
+                    skyBarRow.setPadding(wantedLeft, 0, wantedRight, 0);
                 }
             }
         }
@@ -1478,6 +1505,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setEnabled(false);
             tabsView.setAlpha(0f);
             tabsView.setVisibility(View.GONE);
+            if (skyBarRow != null) {
+                skyBarRow.setVisibility(View.GONE);
+            }
             return;
         }
 
@@ -1490,12 +1520,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float factor = stickySkyBar ? 1f : animatorTabsVisible.getFloatValue();
         final float scale = lerp(0.85f, 1f, factor);
 
-        tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
-        MainTabsUiHelper.applyTabsVisibilityScale(tabsViewWrapper, tabsView, scale);
+        final View bottomGroup = skyBarRow != null ? skyBarRow : tabsViewWrapper;
+        bottomGroup.setTranslationY(lerp(hiddenY, normalY, factor));
+        MainTabsUiHelper.applyTabsVisibilityScale(bottomGroup, tabsView, scale);
         tabsView.setClickable(factor > 0.5f);
         tabsView.setEnabled(factor > 0.5f);
         tabsView.setAlpha(stickySkyBar ? 1f : animatorTabsVisible.getAlphaValue());
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (skyBarRow != null) {
+            skyBarRow.setVisibility(View.VISIBLE);
+        }
         if (skySearchButton != null) {
             skySearchButton.setVisibility(View.VISIBLE);
             skySearchButton.setAlpha(1f);
