@@ -72,7 +72,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
     private final ArrayList<PaletteDotView> paletteDots = new ArrayList<>();
     private final ArrayList<TextView> paletteNames = new ArrayList<>();
 
-    private View rootView;
+    private FrameLayout rootView;
     private HeroBackgroundDrawable heroBackground;
     private TextView heroTitle;
     private GradientDrawable heroPillBg;
