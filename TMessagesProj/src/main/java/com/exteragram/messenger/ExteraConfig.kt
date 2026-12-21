@@ -240,7 +240,7 @@ var iconPack by EnumPref(IconPackType.DEFAULT)
 var editingIconPackId by NullableStringPref(null)
 
 // Appearance
-var avatarCorners by FloatPref(28.0f)
+var avatarCorners by FloatPref(22.0f)
 var singleCornerRadius by BooleanPref(false)
 var dividerStyle by EnumPref(DividerStyle.LINE)
 var forceSnow by BooleanPref(false)
