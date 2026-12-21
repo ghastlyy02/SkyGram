@@ -374,7 +374,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     }
 
     @Override
-    protected void onViewAdded(View child) {
+    public void onViewAdded(View child) {
         super.onViewAdded(child);
         if (MainTabsUiHelper.isSkyGramPillBar() && child instanceof GlassTabView) {
             ((GlassTabView) child).setSkipDrawSelector(true);
