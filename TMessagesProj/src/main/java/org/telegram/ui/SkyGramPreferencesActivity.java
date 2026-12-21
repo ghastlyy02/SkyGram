@@ -139,7 +139,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
                 v.setScaleY(value);
             });
             spring.start();
-            String[] quotes = getResources().getStringArray(R.array.SkyGramQuotes);
+            String[] quotes = context.getResources().getStringArray(R.array.SkyGramQuotes);
             if (quotes != null && quotes.length > 0) {
                 String quote = quotes[new Random().nextInt(quotes.length)];
                 Toast.makeText(v.getContext(), quote, Toast.LENGTH_SHORT).show();
