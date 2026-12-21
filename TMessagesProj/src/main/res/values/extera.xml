@@ -1491,4 +1491,46 @@
     <string name="SkyGramPaletteSkyAzure">Небесная лазурь</string>
     <string name="SkyGramPaletteSoftIce">Мягкий лёд</string>
     <string name="SkyGramPaletteNightSky">Ночное небо</string>
+    <string name="SkyGramPaletteLavender">Лавандовое небо</string>
+    <string name="SkyGramVersionPill" translatable="false">v2.5 • Sky Edition</string>
+    <string name="SkyGramPillTitle" translatable="false">☁️ SkyGram</string>
+    <string name="SkyGramQuickChannel">Канал</string>
+    <string name="SkyGramQuickChat">Чат</string>
+    <string name="SkyGramQuickSource">Исходники</string>
+    <string name="SkyGramChannelUrl" translatable="false">https://t.me/SkyGram_App</string>
+    <string name="SkyGramChatUrl" translatable="false">https://t.me/SkyGram_AppChat</string>
+    <string name="SkyGramSourceUrl" translatable="false">https://github.com/ghastlyy02/SkyGram</string>
+    <string name="SkyGramToggleGhost">Призрак</string>
+    <string name="SkyGramToggleGhostSub">Невидимка в чатах</string>
+    <string name="SkyGramToggleFast">Быстрый режим</string>
+    <string name="SkyGramToggleFastSub">Меньше лишних анимаций</string>
+    <string name="SkyGramToggleRain">Небесный дождик</string>
+    <string name="SkyGramToggleRainSub">Облачный дождь в чатах</string>
+    <string name="SkyGramToggleSway">Укачивание</string>
+    <string name="SkyGramToggleSwaySub">Лёгкое покачивание</string>
+    <string name="SkyGramAppearanceTitle">Оформление</string>
+    <string name="SkyGramStyleMd3" translatable="false">MD3</string>
+    <string name="SkyGramStyleGlass" translatable="false">Glass</string>
+    <string name="SkyGramStyleFluent" translatable="false">Fluent</string>
+    <string name="SkyGramSectionsTitle">Разделы</string>
+    <string name="SkyGramSectionProfile">Профиль</string>
+    <string name="SkyGramSectionProfileSub">Аватар и шапка</string>
+    <string name="SkyGramSectionFeed">Лента</string>
+    <string name="SkyGramSectionLogin">Защита входа</string>
+    <string name="SkyGramSectionAntiBurn">Антивыгорание</string>
+    <string name="SkyGramSectionAntiBurnSub">Защита экрана и мягкие цвета</string>
+    <string name="SkyGramSectionStreaks">Серии</string>
+    <string name="SkyGramSectionNotifications">Уведомления</string>
+    <string name="SkyGramSectionRegion">Регион</string>
+    <string name="SkyGramSectionBadge">Значок</string>
+    <string name="SkyGramSectionPlugins">Плагины</string>
+    <string name="SkyGramSectionPluginsSub">Движок плагинов и SDK</string>
+    <string name="SkyGramSectionFun">Смешнявки</string>
+    <string name="SkyGramSectionFunSub">Пасхалка — нажми ✨</string>
+    <string name="SkyGramCheckUpdates">Проверить</string>
+    <string name="SkyGramUpToDate">У вас последняя версия SkyGram ✨</string>
+    <string name="SkyGramExport">Экспорт</string>
+    <string name="SkyGramImport">Импорт</string>
+    <string name="SkyGramImported">Настройки SkyGram импортированы</string>
+    <string name="SkyGramImportFailed">Не удалось импортировать настройки</string>
 </resources>

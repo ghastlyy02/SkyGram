@@ -42,13 +42,14 @@ public class SkyCardDrawable extends Drawable {
         if (rect.width() <= 0 || rect.height() <= 0) {
             return;
         }
-        fillPaint.setColor(Theme.getColor(Theme.key_dialogBackground));
+        final boolean sky = com.exteragram.messenger.ExteraConfig.getSkyTheme();
+        fillPaint.setColor(sky ? SkyPalette.getSurfaceContainer() : Theme.getColor(Theme.key_dialogBackground));
         canvas.drawRoundRect(rect, radius, radius, fillPaint);
 
         final boolean dark = Theme.isCurrentThemeDark();
         final int strokeColor = dark
                 ? Theme.multAlpha(0xFFFFFFFF, 0.10f)
-                : (com.exteragram.messenger.ExteraConfig.getSkyTheme() ? SkyPalette.getOutline() : Theme.multAlpha(SkyPalette.getAccent(), 0.10f));
+                : (sky ? SkyPalette.getOutline() : Theme.multAlpha(SkyPalette.getAccent(), 0.10f));
         strokePaint.setColor(strokeColor);
         canvas.drawRoundRect(rect, radius, radius, strokePaint);
     }

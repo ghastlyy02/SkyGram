@@ -18,6 +18,7 @@ import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -63,7 +64,12 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
+import android.graphics.drawable.GradientDrawable;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.Bulletin;
@@ -153,6 +159,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
+    private View skySearchButton;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
     private ViewPositionWatcher viewPositionWatcher;
@@ -556,6 +563,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
+        if (MainTabsUiHelper.isSkyGramPillBar()) {
+            skySearchButton = createSkySearchButton(context);
+            FrameLayout.LayoutParams searchLp = new FrameLayout.LayoutParams(dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4), dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4));
+            searchLp.gravity = Gravity.BOTTOM | Gravity.END;
+            searchLp.rightMargin = dp(6);
+            searchLp.bottomMargin = navigationBarHeight + dp(10);
+            skySearchButton.setLayoutParams(searchLp);
+            contentView.addView(skySearchButton);
+        }
+
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
         contentView.addView(updateLayoutWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -567,6 +584,66 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         updateLayout();
         checkUnreadCount(false);
         return contentView;
+    }
+
+    private View createSkySearchButton(Context context) {
+        final int full = dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP + 4);
+        final int circleSize = dp(MainTabsUiHelper.SKY_BAR_SEARCH_SIZE_DP);
+        FrameLayout button = new FrameLayout(context);
+
+        View circle = new View(context);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(SkyPalette.getPill());
+        bg.setStroke(Math.max(1, dp(1)), SkyPalette.getOutline());
+        circle.setBackground(bg);
+        circle.setElevation(dp(2));
+        button.addView(circle, LayoutHelper.createFrame(circleSize, circleSize, Gravity.CENTER));
+
+        ImageView icon = new ImageView(context);
+        icon.setImageResource(R.drawable.outline_search_1_24);
+        icon.setColorFilter(SkyPalette.getAccent());
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        button.addView(icon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+
+        button.setContentDescription(LocaleController.getString(R.string.Search));
+        button.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            skySpringBounce(v);
+            onSkySearchPressed();
+        });
+        return button;
+    }
+
+    private static void skySpringBounce(View view) {
+        view.setScaleX(0.84f);
+        view.setScaleY(0.84f);
+        new SpringAnimation(view, DynamicAnimation.SCALE_X)
+                .setSpring(new SpringForce(1f)
+                        .setStiffness(SpringForce.STIFFNESS_LOW)
+                        .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY))
+                .start();
+        new SpringAnimation(view, DynamicAnimation.SCALE_Y)
+                .setSpring(new SpringForce(1f)
+                        .setStiffness(SpringForce.STIFFNESS_LOW)
+                        .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY))
+                .start();
+    }
+
+    private void onSkySearchPressed() {
+        if (viewPager == null || dialogsActivity == null) {
+            return;
+        }
+        final int chatsPosition = getPositionChats();
+        if (viewPager.getCurrentPosition() != chatsPosition) {
+            selectTab(chatsPosition, true);
+            viewPager.scrollToPosition(chatsPosition);
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (dialogsActivity != null && dialogsActivity.searchItem != null) {
+                dialogsActivity.searchItem.performClick();
+            }
+        }, 140);
     }
 
     private void checkUnreadCount(boolean animated) {
@@ -1173,6 +1250,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         MainTabsUiHelper.applyTabsBottomInset(tabsView, tabsViewWrapper, systemInsets.left, systemInsets.right, navigationBarHeight);
 
+        if (skySearchButton != null) {
+            ViewGroup.LayoutParams raw = skySearchButton.getLayoutParams();
+            if (raw instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) raw;
+                int wanted = navigationBarHeight + dp(10);
+                if (slp.bottomMargin != wanted || slp.rightMargin != dp(6) + insetRight) {
+                    slp.bottomMargin = wanted;
+                    slp.rightMargin = dp(6) + insetRight;
+                    skySearchButton.setLayoutParams(slp);
+                }
+            }
+        }
+
         final WindowInsetsCompat consumed = isUpdateLayoutVisible ?
             insets.inset(0, 0, 0, navigationBarHeight) : insets;
 
@@ -1398,15 +1488,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int normalY = -(updateLayoutHeight);
         final int hiddenY = normalY + dp(40);
 
-        final float factor = animatorTabsVisible.getFloatValue();
+        final boolean stickySkyBar = MainTabsUiHelper.isSkyGramPillBar();
+        final float factor = stickySkyBar ? 1f : animatorTabsVisible.getFloatValue();
         final float scale = lerp(0.85f, 1f, factor);
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
         MainTabsUiHelper.applyTabsVisibilityScale(tabsViewWrapper, tabsView, scale);
         tabsView.setClickable(factor > 0.5f);
         tabsView.setEnabled(factor > 0.5f);
-        tabsView.setAlpha(animatorTabsVisible.getAlphaValue());
+        tabsView.setAlpha(stickySkyBar ? 1f : animatorTabsVisible.getAlphaValue());
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (skySearchButton != null) {
+            skySearchButton.setVisibility(View.VISIBLE);
+            skySearchButton.setAlpha(1f);
+        }
     }
 
     private void checkUi_contactsOrFeedTabVisible(boolean animated) {
@@ -1446,6 +1541,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         public void setTabsVisible(boolean visible) {
             if (viewPager != null && viewPager.getTargetPosition() != ownerPosition) {
                 return;
+            }
+            // SkyGram: the floating pill bar is sticky — it never slides away while scrolling.
+            if (MainTabsUiHelper.isSkyGramPillBar()) {
+                visible = true;
             }
             if (tabsView == null) {
                 animatorTabsVisible.changeValueSilently(visible);

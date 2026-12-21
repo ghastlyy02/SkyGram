@@ -4399,6 +4399,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarDrawable = new AvatarDrawable();
         avatarDrawable.setScaleSize(100f / 42f);
         avatarDrawable.setProfile(true);
+        avatarDrawable.setCookieShape(true);
 
         fragmentView.setWillNotDraw(false);
         contentView = ((NestedFrameLayout) fragmentView);

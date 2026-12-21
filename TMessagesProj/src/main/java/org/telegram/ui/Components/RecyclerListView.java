@@ -100,6 +100,7 @@ import java.util.Objects;
 
 import com.exteragram.messenger.DividerStyle;
 import com.exteragram.messenger.ExteraConfig;
+import org.telegram.ui.ActionBar.SkyPalette;
 import com.exteragram.messenger.utils.system.VibratorUtils;
 
 @SuppressWarnings("JavaReflectionMemberAccess")
@@ -3637,10 +3638,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), false);
+        setSections(dp(12), dp(ExteraConfig.getSkyTheme() ? 22 : ExteraConfig.getSectionRadiusDp()), false);
     }
+
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), topPadding);
+        setSections(dp(12), dp(ExteraConfig.getSkyTheme() ? 22 : ExteraConfig.getSectionRadiusDp()), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         final Utilities.CallbackReturn<View, Boolean> isSectionView =
@@ -3727,6 +3729,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
+        if (ExteraConfig.getSkyTheme()) {
+            return SkyPalette.getSurfaceContainer();
+        }
         return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 

@@ -450,10 +450,10 @@ public class UniversalRecyclerView extends RecyclerListView {
     }
 
     public void setSections() {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), false);
+        setSections(dp(12), dp(ExteraConfig.getSkyTheme() ? 22 : ExteraConfig.getSectionRadiusDp()), false);
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(ExteraConfig.getSectionRadiusDp()), topPadding);
+        setSections(dp(12), dp(ExteraConfig.getSkyTheme() ? 22 : ExteraConfig.getSectionRadiusDp()), topPadding);
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         super.setSections(

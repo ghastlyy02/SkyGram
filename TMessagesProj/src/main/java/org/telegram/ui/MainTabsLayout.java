@@ -3,6 +3,7 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -12,6 +13,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,6 +27,7 @@ import android.util.Log;
 import org.telegram.messenger.AndroidUtilities;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
+import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
 import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -86,6 +89,10 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         final int height = MeasureSpec.getSize(heightMeasureSpec);
+        if (MainTabsUiHelper.isSkyGramPillBar()) {
+            measureSkyBar(width, height);
+            return;
+        }
         final int tabHeight = height - getPaddingTop() - getPaddingBottom();
 
         if (maxWidthPx > 0 && width > maxWidthPx) {
@@ -231,6 +238,160 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         calculateTotalSizesAfterMeasure();
     }
 
+    // ---- SkyGram Dynamic Expanding Pill ------------------------------------
+
+    private float[] skyFromWidths;
+    private float[] skyToWidths;
+    private int skyTargetSelected = -1;
+    private int skyVisibleMask = -1;
+    private int skyLastInnerWidth = -1;
+    private float skyProgress = 1f;
+    private ValueAnimator skyAnimator;
+    private final Paint skyPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private float[] computeSkyWidths(int childCount, int mask, int selected, int innerWidth) {
+        final float[] out = new float[childCount];
+        int visibleCount = 0;
+        for (int a = 0; a < childCount; a++) {
+            if ((mask & (1 << a)) != 0) visibleCount++;
+        }
+        final float iconSlot = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP);
+        float selectedWidth = 0;
+        if (selected >= 0 && selected < childCount) {
+            float label = 0;
+            final View sel = getChildAt(selected);
+            if (sel instanceof MainTabsLayout.Tab) {
+                label = ((MainTabsLayout.Tab) sel).measureTextWidth(13f);
+            }
+            selectedWidth = iconSlot + label + dp(14);
+        }
+        float otherWidth = visibleCount > 1 ? (innerWidth - selectedWidth) / (visibleCount - 1) : 0;
+        otherWidth = Math.max(iconSlot, otherWidth);
+        // guarantee that the sum fits into the capsule
+        float total = selectedWidth + otherWidth * Math.max(0, visibleCount - 1);
+        final float scale = total > innerWidth && total > 0 ? innerWidth / total : 1f;
+        for (int a = 0; a < childCount; a++) {
+            if ((mask & (1 << a)) == 0) {
+                out[a] = 0;
+            } else if (a == selected) {
+                out[a] = selectedWidth * scale;
+            } else {
+                out[a] = otherWidth * scale;
+            }
+        }
+        return out;
+    }
+
+    private void measureSkyBar(int width, int height) {
+        int tabsWidth = width;
+        if (maxWidthPx > 0 && tabsWidth > maxWidthPx) {
+            tabsWidth = maxWidthPx;
+        }
+        final int tabHeight = height - getPaddingTop() - getPaddingBottom();
+        final int innerWidth = Math.max(0, tabsWidth - getPaddingLeft() - getPaddingRight());
+        final int childCount = getChildCount();
+        if (skyToWidths == null || skyToWidths.length < childCount) {
+            skyFromWidths = new float[childCount];
+            skyToWidths = new float[childCount];
+            skyVisibleMask = -1;
+            skyTargetSelected = -1;
+        }
+        int selected = -1;
+        int mask = 0;
+        for (int a = 0; a < childCount; a++) {
+            final View child = getChildAt(a);
+            if (isViewVisible(child)) {
+                mask |= (1 << a);
+                if (child instanceof GlassTabView && ((GlassTabView) child).isTabSelected()) {
+                    selected = a;
+                }
+            }
+        }
+        if (selected == -1) {
+            for (int a = 0; a < childCount; a++) {
+                if (isViewVisible(getChildAt(a))) {
+                    selected = a;
+                    break;
+                }
+            }
+        }
+        if (mask != skyVisibleMask || selected != skyTargetSelected || innerWidth != skyLastInnerWidth) {
+            final boolean firstLayout = skyVisibleMask == -1;
+            final float[] current = new float[childCount];
+            for (int a = 0; a < childCount; a++) {
+                current[a] = lerp(skyFromWidths[a], skyToWidths[a], skyProgress);
+            }
+            final float[] target = computeSkyWidths(childCount, mask, selected, innerWidth);
+            if (firstLayout) {
+                System.arraycopy(target, 0, skyFromWidths, 0, childCount);
+                System.arraycopy(target, 0, skyToWidths, 0, childCount);
+                skyProgress = 1f;
+            } else {
+                System.arraycopy(current, 0, skyFromWidths, 0, childCount);
+                System.arraycopy(target, 0, skyToWidths, 0, childCount);
+                skyProgress = 0f;
+                startSkyAnimator();
+            }
+            skyVisibleMask = mask;
+            skyTargetSelected = selected;
+            skyLastInnerWidth = innerWidth;
+        }
+        for (int a = 0; a < childCount; a++) {
+            final View child = getChildAt(a);
+            final int w = (mask & (1 << a)) == 0 ? 0 : Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], skyProgress)));
+            child.measure(
+                    MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+        }
+        setMeasuredDimension(tabsWidth, height);
+        calculateTotalSizesAfterMeasure();
+    }
+
+    private void startSkyAnimator() {
+        if (skyAnimator != null) {
+            skyAnimator.cancel();
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(480L);
+        animator.setInterpolator(new OvershootInterpolator(0.9f));
+        animator.addUpdateListener(animation -> {
+            skyProgress = (float) animation.getAnimatedValue();
+            requestLayout();
+            invalidate();
+        });
+        skyAnimator = animator;
+        animator.start();
+    }
+
+    private View findSkySelectedTab() {
+        for (int a = 0; a < getChildCount(); a++) {
+            final View child = getChildAt(a);
+            if (child.getVisibility() == View.VISIBLE && child instanceof GlassTabView && ((GlassTabView) child).isTabSelected()) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    protected void onViewAdded(View child) {
+        super.onViewAdded(child);
+        if (MainTabsUiHelper.isSkyGramPillBar() && child instanceof GlassTabView) {
+            ((GlassTabView) child).setSkipDrawSelector(true);
+        }
+    }
+
+    @Override
+    protected void setChildVisibilityFactor(View view, float factor) {
+        final float s = lerp(0.7f, 1f, factor);
+        view.setAlpha(factor);
+        view.setScaleX(s);
+        view.setScaleY(s);
+        if (MainTabsUiHelper.isSkyGramPillBar()) {
+            view.setTranslationX(0);
+        }
+    }
+
     public interface Tab {
         float measureTextWidth();
         default float measureTextWidth(float textSizeDp) { return measureTextWidth(); }
@@ -299,14 +460,6 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     }
 
     @Override
-    protected void setChildVisibilityFactor(View view, float factor) {
-        final float s = lerp(0.7f, 1f, factor);
-        view.setAlpha(factor);
-        view.setScaleX(s);
-        view.setScaleY(s);
-    }
-
-    @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         checkVisualWidth();
@@ -334,11 +487,21 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
 
     public void setTabSelected(View tab, boolean animated) {
+        final boolean skyBar = MainTabsUiHelper.isSkyGramPillBar();
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof GlassTabView) {
                 ((GlassTabView) child).setSelected(child == tab, animated);
+                if (skyBar) {
+                    ((GlassTabView) child).setSkipDrawSelector(true);
+                }
             }
+        }
+        if (skyBar) {
+            // Measured widths are resolved in onMeasure: the newly selected tab expands with a
+            // spring (OvershootInterpolator) while the remaining tabs compress to icon-only slots.
+            requestLayout();
+            invalidate();
         }
     }
 
@@ -391,7 +554,21 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (drawCustomSelector) {
+        if (MainTabsUiHelper.isSkyGramPillBar()) {
+            final View selected = findSkySelectedTab();
+            if (selected != null && selected.getWidth() > 0) {
+                final float inset = dp(MainTabsUiHelper.SKY_BAR_PILL_VERTICAL_INSET_DP);
+                final float top = selected.getTop() + inset;
+                final float bottom = selected.getBottom() - inset;
+                final float left = selected.getLeft() + dp(2);
+                final float right = selected.getRight() - dp(2);
+                if (right > left && bottom > top) {
+                    skyPillPaint.setColor(SkyPalette.getPill());
+                    final float radius = (bottom - top) / 2f;
+                    canvas.drawRoundRect(left, top, right, bottom, radius, radius, skyPillPaint);
+                }
+            }
+        } else if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();

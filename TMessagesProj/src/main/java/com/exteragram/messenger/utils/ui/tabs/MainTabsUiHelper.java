@@ -73,6 +73,17 @@ public final class MainTabsUiHelper {
     private MainTabsUiHelper() {
     }
 
+    // ---- SkyGram Dynamic Expanding Pill bottom bar -------------------------
+    public static final int SKY_BAR_ICON_SLOT_DP = 46;
+    public static final int SKY_BAR_PILL_VERTICAL_INSET_DP = 4;
+    public static final int SKY_BAR_SEARCH_SIZE_DP = 48;
+    public static final int SKY_BAR_SEARCH_GAP_DP = 64;
+
+    /** The floating SkyGram capsule bar (default): sticky, icon-only tabs, expanding active pill. */
+    public static boolean isSkyGramPillBar() {
+        return BottomNavigationBar.floating() && ExteraConfig.getSkyTheme();
+    }
+
     public static boolean isMaterial3NavigationBar() {
         return ExteraConfig.getNewNavigationBarStyle();
     }
@@ -133,7 +144,7 @@ public final class MainTabsUiHelper {
         if (tabsView.getPaddingBottom() != paddingBottom) {
             tabsView.setPadding(tabsView.getPaddingLeft(), tabsView.getPaddingTop(), tabsView.getPaddingRight(), paddingBottom);
         }
-        wrapper.setPadding(leftInset, 0, rightInset, isMaterial3NavigationBar() ? 0 : bottomInset);
+        wrapper.setPadding(leftInset, 0, rightInset + (isSkyGramPillBar() ? dp(SKY_BAR_SEARCH_GAP_DP) : 0), isMaterial3NavigationBar() ? 0 : bottomInset);
     }
 
     public static void applyTabsVisibilityScale(View wrapper, View tabsView, float scale) {

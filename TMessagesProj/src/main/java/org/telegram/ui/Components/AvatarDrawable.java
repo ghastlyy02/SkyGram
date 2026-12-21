@@ -655,7 +655,7 @@ public class AvatarDrawable extends Drawable {
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
             AndroidUtilities.rectTmp.set(0, 0, size, size);
-            if (ExteraConfig.getCookieAvatars() && roundRadius != 0) {
+            if (cookieShape && ExteraConfig.getCookieAvatars() && roundRadius != 0) {
                 canvas.drawPath(getCookiePath(size), backgroundPaint);
             } else if (roundRadius == 0) {
                 canvas.drawRect(AndroidUtilities.rectTmp, backgroundPaint);
@@ -849,6 +849,20 @@ public class AvatarDrawable extends Drawable {
 
     public void setRoundRadius(int roundRadius) {
         this.roundRadius = roundRadius;
+    }
+
+    private boolean cookieShape;
+
+    /**
+     * Material You "cookie" shape is opt-in: chat list avatars stay crisp circles, while
+     * profile and stories avatars use the soft 12-lobe wavy cookie.
+     */
+    public void setCookieShape(boolean cookieShape) {
+        this.cookieShape = cookieShape;
+    }
+
+    public boolean isCookieShape() {
+        return cookieShape && ExteraConfig.getCookieAvatars();
     }
 
     private Path cookiePath;

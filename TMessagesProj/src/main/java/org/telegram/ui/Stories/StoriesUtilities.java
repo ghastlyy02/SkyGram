@@ -96,6 +96,30 @@ public class StoriesUtilities {
     public static Drawable expiredStoryDrawable;
 
     private final static RectF rectTmp = new RectF();
+    private final static Path cookieAvatarClipPath = new Path();
+
+    /**
+     * Draws a story / profile avatar. In SkyGram's cookie mode story avatars are clipped to the
+     * soft 12-lobe Material You cookie, while regular chat list avatars stay crisp circles.
+     */
+    private static void drawAvatarImage(Canvas canvas, ImageReceiver avatarImage, AvatarStoryParams params) {
+        if (ExteraConfig.getCookieAvatars() && params != null && (params.isDialogStoriesCell || params.isStoryCell)) {
+            final float left = avatarImage.getImageX();
+            final float top = avatarImage.getImageY();
+            final float right = avatarImage.getImageX2();
+            final float bottom = avatarImage.getImageY2();
+            if (right - left > 1f && bottom - top > 1f) {
+                cookieAvatarClipPath.rewind();
+                AvatarDrawable.buildCookiePath(cookieAvatarClipPath, left, top, right, bottom);
+                final int save = canvas.save();
+                canvas.clipPath(cookieAvatarClipPath);
+                drawAvatarImage(canvas, avatarImage, params);
+                canvas.restoreToCount(save);
+                return;
+            }
+        }
+        avatarImage.draw(canvas);
+    }
 
     public static void drawAvatarWithStory(long dialogId, Canvas canvas, ImageReceiver avatarImage, AvatarStoryParams params) {
         StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
@@ -124,7 +148,7 @@ public class StoriesUtilities {
         if (ExteraConfig.getHideStories()) {
             applyAvatarRadius(avatarImage, params, 0);
             avatarImage.setImageCoords(params.originalAvatarRect);
-            avatarImage.draw(canvas);
+            drawAvatarImage(canvas, avatarImage, params);
             return;
         }
         StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
@@ -203,7 +227,7 @@ public class StoriesUtilities {
             avatarImage.setImageCoords(params.originalAvatarRect);
             canvas.save();
             canvas.scale(scale, scale, params.originalAvatarRect.centerX(), params.originalAvatarRect.centerY());
-            avatarImage.draw(canvas);
+            drawAvatarImage(canvas, avatarImage, params);
             canvas.restore();
             return;
         }

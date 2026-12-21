@@ -166,11 +166,53 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         checkVisualWidth();
     }
 
+    private boolean skyPill;
+
     private void checkVisualWidth() {
-        if (hasVisualWidth) {
+        if (hasVisualWidth && !skyPill) {
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
             imageView.setTranslationX(offset);
             textView.setTranslationX(offset);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        if (!skyPill) {
+            super.onLayout(changed, left, top, right, bottom);
+            return;
+        }
+        final int w = right - left;
+        final int h = bottom - top;
+        final int iconSize = dp(24);
+        final int iconLeft = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP) / 2 - iconSize / 2;
+        final int iconTop = Math.max(0, (h - iconSize) / 2);
+        imageView.layout(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
+        if (backupImageView != null) {
+            final int av = dp(24);
+            final int avTop = Math.max(0, (h - av) / 2);
+            backupImageView.layout(iconLeft, avTop, iconLeft + av, avTop + av);
+        }
+        final int textLeft = iconLeft + iconSize + dp(8);
+        final int textRight = Math.max(textLeft, w - dp(10));
+        textView.measure(
+                MeasureSpec.makeMeasureSpec(Math.max(0, textRight - textLeft), MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST));
+        final int th = Math.min(h, textView.getMeasuredHeight());
+        final int tw = Math.min(textView.getMeasuredWidth(), Math.max(0, textRight - textLeft));
+        textView.layout(textLeft, (h - th) / 2, textLeft + tw, (h + th) / 2);
+    }
+
+    private void updateSkyLabel() {
+        if (!skyPill) {
+            return;
+        }
+        final float f = MathUtils.clamp(isSelectedAnimator.getFloatValue(), 0f, 1f);
+        textView.setAlpha(f);
+        textView.setTranslationX((1f - f) * dp(6));
+        final int visibility = f > 0.01f ? VISIBLE : INVISIBLE;
+        if (textView.getVisibility() != visibility) {
+            textView.setVisibility(visibility);
         }
     }
 
@@ -234,8 +276,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
+            final float cx = skyPill ? dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP / 2 + 11) : viewWidth / 2f + dpf2(11);
+            final float cy = skyPill ? getHeight() / 2f - dpf2(6) : MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -342,9 +384,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         checkPlayAnimation(animated);
 
-        textView.setTypeface(useMainTabSelectedIndicator || !selected
+        textView.setTypeface(useMainTabSelectedIndicator || skyPill || !selected
                 ? AndroidUtilities.bold()
                 : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
+        updateSkyLabel();
     }
 
     public boolean isTabSelected() {
@@ -355,6 +398,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_IS_SELECTED) {
             applyColors();
+            updateSkyLabel();
         }
         invalidate();
     }
@@ -598,6 +642,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private void setMainTabStyle() {
         mainNavigationTab = true;
+        skyPill = MainTabsUiHelper.isSkyGramPillBar();
         imageView.setLayoutParams(LayoutHelper.createFrame(
                 24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabIconTopDp(), 0, 0
         ));
@@ -605,6 +650,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             backupImageView.setLayoutParams(LayoutHelper.createFrame(
                     22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, MainTabsUiHelper.getMainTabAvatarTopDp(), 0, 0
             ));
+        }
+        if (skyPill) {
+            textView.setIncludeFontPadding(false);
+            textView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            textView.setTypeface(AndroidUtilities.bold());
+            defaultTextPaint.setTextSize(dp(13));
+            textView.setVisibility(INVISIBLE);
+            return;
         }
         if (ExteraConfig.getHideNavigationBarLabels()) {
             labelHidden = true;
@@ -709,7 +763,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     public float measureTextWidth(float textSizeDp) {
-        if (labelHidden) {
+        if (labelHidden && !skyPill) {
             return MainTabsUiHelper.getMainTabIconOnlyWidth();
         }
         if (scaledTextPaint == null) {

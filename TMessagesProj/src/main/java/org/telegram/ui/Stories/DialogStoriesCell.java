@@ -16,6 +16,7 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.PorterDuffXfermode;
@@ -1579,6 +1580,8 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
 
     public class StoryCell extends FrameLayout {
+
+        private final Path cookieBgPath = new Path();
         public boolean drawInParent;
         public int position;
         public boolean isLast;
@@ -1588,9 +1591,15 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         TLRPC.Chat chat;
 
         AvatarDrawable avatarDrawable = new AvatarDrawable();
+        {
+            avatarDrawable.setCookieShape(true);
+        }
         public ImageReceiver avatarImage = new ImageReceiver(this);
         public ImageReceiver crossfadeToAvatarImage = new ImageReceiver(this);
         AvatarDrawable crossfadeAvatarDrawable = new AvatarDrawable();
+        {
+            crossfadeAvatarDrawable.setCookieShape(true);
+        }
         public boolean drawAvatar = true;
         FrameLayout textViewContainer;
         SimpleTextView textView;
@@ -1828,7 +1837,12 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             if (progressToCollapsed != 0) {
                 float r = radius + AndroidUtilities.dpf2(1.5f);
                 float backgroundRadius = ExteraConfig.getAvatarCorners(radius * 2, true) + AndroidUtilities.dpf2(1.5f);
-                canvas.drawRoundRect(cx - r, cy - r, cx + r, cy + r, backgroundRadius, backgroundRadius, backgroundPaint);
+                if (ExteraConfig.getCookieAvatars()) {
+                    AvatarDrawable.buildCookiePath(cookieBgPath, cx - r, cy - r, cx + r, cy + r);
+                    canvas.drawPath(cookieBgPath, backgroundPaint);
+                } else {
+                    canvas.drawRoundRect(cx - r, cy - r, cx + r, cy + r, backgroundRadius, backgroundRadius, backgroundPaint);
+                }
                 //canvas.drawCircle(cx, cy, radius + dpf2(1.5f), backgroundPaint);
             }
 

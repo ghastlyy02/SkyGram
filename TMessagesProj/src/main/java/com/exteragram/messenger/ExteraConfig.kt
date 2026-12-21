@@ -454,6 +454,10 @@ var ghostHideStories by BooleanPref(false)
 var skyRain by BooleanPref(false)
 var fakePentagonStatus by BooleanPref(false)
 var antiDeleteMessages by BooleanPref(false)
+var skyFastMode by BooleanPref(false)
+var skySway by BooleanPref(false)
+var skyAntiBurnIn by BooleanPref(false)
+var skyUiStyle by IntegerPref(0)
 
 fun init() {
     loadConfig()

@@ -69,6 +69,7 @@ import com.exteragram.messenger.GlassOutlineStyle;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.debug.DebugActivity;
 import com.exteragram.messenger.preferences.MainPreferencesActivity;
+import android.view.animation.OvershootInterpolator;
 import com.exteragram.messenger.preferences.utils.IconShapeHelper;
 import com.exteragram.messenger.utils.AppUtils;
 import com.exteragram.messenger.utils.ui.tabs.HideOnScrollTracker;
@@ -1455,6 +1456,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         @Override
+        public void setPressed(boolean pressed) {
+            final boolean wasPressed = isPressed();
+            super.setPressed(pressed);
+            if (wasPressed != pressed && iconBackground != null) {
+                iconBackground.animatePress(pressed);
+            }
+        }
+
+        @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
@@ -1468,13 +1478,51 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             private LinearGradient gradient, strokeGradient;
             private final Matrix matrix = new Matrix();
             private int topColor, bottomColor;
-            private Path cookiePath;
-            private float cookiePathWidth, cookiePathHeight;
+            private final Path morphPath = new Path();
+            private float morph = 0f;
+            private float spin = 0f;
+            private ValueAnimator morphAnimator;
+            private ValueAnimator spinAnimator;
 
             public Background() {
                 strokePaint.setStyle(Paint.Style.STROKE);
                 strokeGradient = new LinearGradient(0, 0, 0, dp(28), new int[] { 0x4dffffff, 0, 0x1affffff }, new float[] { 0, 0.5f, 1 }, Shader.TileMode.CLAMP);
                 strokePaint.setShader(strokeGradient);
+            }
+
+            /** Spring press: the round icon background rotates and morphs into a 12-petal cookie. */
+            public void animatePress(final boolean pressed) {
+                if (!ExteraConfig.getCookieAvatars()) {
+                    return;
+                }
+                if (morphAnimator != null) {
+                    morphAnimator.cancel();
+                }
+                final ValueAnimator animator = ValueAnimator.ofFloat(morph, pressed ? 1f : 0f);
+                animator.setDuration(pressed ? 280L : 380L);
+                animator.setInterpolator(new OvershootInterpolator(pressed ? 1.5f : 2.0f));
+                animator.addUpdateListener(a -> {
+                    morph = (float) a.getAnimatedValue();
+                    invalidateSelf();
+                });
+                morphAnimator = animator;
+                animator.start();
+
+                if (pressed) {
+                    if (spinAnimator != null) {
+                        spinAnimator.cancel();
+                    }
+                    final float from = spin;
+                    final ValueAnimator spinner = ValueAnimator.ofFloat(from, from + 360f);
+                    spinner.setDuration(520L);
+                    spinner.setInterpolator(new OvershootInterpolator(1.2f));
+                    spinner.addUpdateListener(a -> {
+                        spin = (float) a.getAnimatedValue();
+                        invalidateSelf();
+                    });
+                    spinAnimator = spinner;
+                    spinner.start();
+                }
             }
 
             public void setColor(int topColor, int bottomColor) {
@@ -1501,27 +1549,47 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 this.border = drawBorder && !Theme.isCurrentThemeMonet() && ExteraConfig.getGlassOutlineStyle() == GlassOutlineStyle.GLARE;
             }
 
+            private void buildMorphPath(float w, float h, float amount) {
+                morphPath.rewind();
+                final float min = Math.min(w, h);
+                final float cx = w / 2f;
+                final float cy = h / 2f;
+                final float lobes = 12f;
+                final int steps = 160;
+                final float baseRadius = min * (0.5f - 0.055f * amount);
+                final float amplitude = min * 0.045f * amount;
+                for (int i = 0; i <= steps; i++) {
+                    final double angle = Math.PI * 2.0 * i / steps;
+                    final float r = baseRadius + amplitude * (float) Math.cos(lobes * angle);
+                    final float x = cx + r * (float) Math.cos(angle);
+                    final float y = cy + r * (float) Math.sin(angle);
+                    if (i == 0) {
+                        morphPath.moveTo(x, y);
+                    } else {
+                        morphPath.lineTo(x, y);
+                    }
+                }
+                morphPath.close();
+            }
+
             @Override
             public void draw(@NonNull Canvas canvas) {
                 final var bounds = getBounds();
                 if (bounds.isEmpty()) {
                     return;
                 }
-                final float widthDp = bounds.width() / AndroidUtilities.density;
-                final float heightDp = bounds.height() / AndroidUtilities.density;
-                if (cookiePath == null || cookiePathWidth != widthDp || cookiePathHeight != heightDp) {
-                    cookiePathWidth = widthDp;
-                    cookiePathHeight = heightDp;
-                    cookiePath = IconShapeHelper.INSTANCE.getCookieShapePath(widthDp, heightDp);
-                }
+                buildMorphPath(bounds.width(), bounds.height(), morph);
                 final int save = canvas.save();
                 canvas.translate(bounds.left, bounds.top);
-                canvas.drawPath(cookiePath, paint);
+                if (spin != 0f) {
+                    canvas.rotate(spin, bounds.width() / 2f, bounds.height() / 2f);
+                }
+                canvas.drawPath(morphPath, paint);
 
                 if (border) {
                     final float sw = dp(1);
                     strokePaint.setStrokeWidth(sw);
-                    canvas.drawPath(cookiePath, strokePaint);
+                    canvas.drawPath(morphPath, strokePaint);
                 }
                 canvas.restoreToCount(save);
             }
