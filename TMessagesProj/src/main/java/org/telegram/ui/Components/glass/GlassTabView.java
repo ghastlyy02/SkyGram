@@ -326,13 +326,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             // pushes the label aside.
             final float cx;
             if (skyPill) {
-                cx = (float) Math.round((float) (skyIconLeft(viewWidth) + skyIconSize - dp(2)));
+                cx = Math.round((float) (skyIconLeft(viewWidth) + skyIconSize - dp(2)));
             } else {
                 cx = viewWidth / 2f + dpf2(11);
             }
             final float cy;
             if (skyPill) {
-                cy = Math.max((float) dp(9), (getHeight() - skyIconSize) / 2f + (float) dp(2));
+                cy = Math.round(Math.max((float) dp(9), (getHeight() - skyIconSize) / 2f + (float) dp(2)));
             } else {
                 cy = MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
             }
