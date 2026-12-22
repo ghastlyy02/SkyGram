@@ -176,9 +176,68 @@ public final class SkyPalette {
         return isDark() ? DARK_PILL : PILLS[getCurrentIndex()];
     }
 
+    public static int getSecondaryContainer() {
+        return getPill();
+    }
+
     /** Secondary color sitting on top of the pill (onSecondaryContainer). */
     public static int getOnPill() {
+        return getOnSecondaryContainer();
+    }
+
+    public static int getOnSecondaryContainer() {
+        return isDark() ? 0xFFD2E9FF : 0xFF063B61;
+    }
+
+    public static int getPrimary() {
         return getAccent();
+    }
+
+    public static int getOnPrimary() {
+        return isDark() ? 0xFF082740 : 0xFFFFFFFF;
+    }
+
+    public static int getOnSurface() {
+        return isDark() ? 0xFFE6F1FC : 0xFF0E1C2A;
+    }
+
+    public static int getOnSurfaceVariant() {
+        return isDark() ? 0xFF8DA4BA : 0xFF4B637A;
+    }
+
+    /** Incoming bubble surface. */
+    public static int getInBubble() {
+        return isDark() ? 0xFF1C2B3D : 0xFFFFFFFF;
+    }
+
+    /** Quoted / reply preview panel background inside a bubble. */
+    public static int getQuoteBackground(boolean out) {
+        if (isDark()) {
+            return out ? 0xFF16324D : 0xFF111E2C;
+        }
+        return out ? 0xFFBFDFFC : 0xFFE7F2FC;
+    }
+
+    /** Date / service pill behind message dates. */
+    public static int getDateBackground() {
+        return isDark() ? 0xCC162230 : 0xD9FFFFFF;
+    }
+
+    public static int getDateText() {
+        return getOnSurfaceVariant();
+    }
+
+    /** Reaction capsule background under messages. */
+    public static int getReactionBackground(boolean out) {
+        if (isDark()) {
+            return out ? 0xFF183A59 : 0xFF1C2B3D;
+        }
+        return out ? 0xFFBCDEFC : 0xFFE7F2FC;
+    }
+
+    /** Soft shadow color for floating cards in the light theme. */
+    public static int getCardShadow() {
+        return isDark() ? 0x33000000 : 0x1A0B4A7A;
     }
 
     public static int getHeroStart() {
@@ -230,6 +289,11 @@ public final class SkyPalette {
         final int pill = dark ? DARK_PILL : PILLS[index];
         final int pressedAccent = ColorUtils.blendARGB(accent, Color.BLACK, 0.16f);
         final int pressedPill = ColorUtils.blendARGB(pill, accent, 0.14f);
+        final int onSurface = getOnSurface();
+        final int onSurfaceVariant = getOnSurfaceVariant();
+        final int onPrimary = getOnPrimary();
+        final int secondaryContainer = getSecondaryContainer();
+        final int onSecondaryContainer = getOnSecondaryContainer();
 
         colors.put(Theme.key_windowBackgroundWhite, background);
         colors.put(Theme.key_windowBackgroundGray, background);
@@ -238,6 +302,102 @@ public final class SkyPalette {
             colors.put(Theme.key_dialogBackground, DARK_CONTAINER_HIGH);
             colors.put(Theme.key_windowBackgroundGrayShadow, 0xFF000000);
         }
+        colors.put(Theme.key_windowBackgroundWhiteBlackText, onSurface);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText2, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText3, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText4, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText5, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText6, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText7, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayText8, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteGrayIcon, onSurfaceVariant);
+        colors.put(Theme.key_windowBackgroundWhiteValueText, accent);
+        colors.put(Theme.key_dialogTextBlack, onSurface);
+        colors.put(Theme.key_dialogTextGray, onSurfaceVariant);
+        colors.put(Theme.key_dialogTextGray2, onSurfaceVariant);
+        colors.put(Theme.key_dialogTextGray3, onSurfaceVariant);
+        colors.put(Theme.key_dialogIcon, onSurfaceVariant);
+        colors.put(Theme.key_actionBarDefault, background);
+        colors.put(Theme.key_actionBarDefaultTitle, onSurface);
+        colors.put(Theme.key_actionBarDefaultSubtitle, onSurfaceVariant);
+        colors.put(Theme.key_actionBarDefaultIcon, onSurface);
+        colors.put(Theme.key_actionBarDefaultSearch, onSurface);
+        colors.put(Theme.key_actionBarDefaultSearchPlaceholder, onSurfaceVariant);
+        colors.put(Theme.key_actionBarDefaultArchived, background);
+        colors.put(Theme.key_actionBarDefaultArchivedTitle, onSurface);
+        colors.put(Theme.key_actionBarDefaultArchivedIcon, onSurface);
+        colors.put(Theme.key_actionBarDefaultArchivedSearch, onSurface);
+        colors.put(Theme.key_actionBarDefaultArchivedSearchPlaceholder, onSurfaceVariant);
+        colors.put(Theme.key_chats_actionIcon, onSurface);
+        colors.put(Theme.key_chats_name, onSurface);
+        colors.put(Theme.key_chats_message, onSurfaceVariant);
+        colors.put(Theme.key_chats_date, onSurfaceVariant);
+        colors.put(Theme.key_chats_nameMessage, onSurfaceVariant);
+        colors.put(Theme.key_chats_attachMessage, accent);
+        colors.put(Theme.key_chats_actionMessage, accent);
+        colors.put(Theme.key_chats_draft, 0xFFD9534F);
+        colors.put(Theme.key_chats_unreadCounter, accent);
+        colors.put(Theme.key_chats_unreadCounterMuted, onSurfaceVariant);
+        colors.put(Theme.key_chats_unreadCounterText, onPrimary);
+        colors.put(Theme.key_chats_archiveBackground, background);
+        colors.put(Theme.key_chats_archivePinBackground, background);
+        colors.put(Theme.key_chats_archiveIcon, accent);
+        colors.put(Theme.key_chats_archiveText, onSurface);
+        colors.put(Theme.key_chats_verifiedBackground, accent);
+        colors.put(Theme.key_chats_verifiedCheck, onPrimary);
+        colors.put(Theme.key_chats_muteIcon, onSurfaceVariant);
+        colors.put(Theme.key_chats_onlineCircle, accent);
+        colors.put(Theme.key_divider, 0x00000000);
+        colors.put(Theme.key_graySection, background);
+        colors.put(Theme.key_graySectionText, onSurfaceVariant);
+        colors.put(Theme.key_chat_inBubble, getInBubble());
+        colors.put(Theme.key_chat_inBubbleSelected, ColorUtils.blendARGB(getInBubble(), accent, 0.08f));
+        colors.put(Theme.key_chat_inBubbleShadow, 0x00000000);
+        colors.put(Theme.key_chat_outBubble, dark ? 0xFF1D4266 : OUT_BUBBLES[index]);
+        colors.put(Theme.key_chat_outBubbleSelected, ColorUtils.blendARGB(dark ? 0xFF1D4266 : OUT_BUBBLES[index], accent, 0.10f));
+        colors.put(Theme.key_chat_outBubbleShadow, 0x00000000);
+        colors.put(Theme.key_chat_outBubbleGradientAnimated, 0);
+        colors.delete(Theme.key_chat_outBubbleGradient1);
+        colors.delete(Theme.key_chat_outBubbleGradient2);
+        colors.delete(Theme.key_chat_outBubbleGradient3);
+        colors.put(Theme.key_chat_serviceText, onSurfaceVariant);
+        colors.put(Theme.key_chat_serviceLink, accent);
+        colors.put(Theme.key_chat_serviceIcon, onSurfaceVariant);
+        colors.put(Theme.key_chat_serviceBackground, getDateBackground());
+        colors.put(Theme.key_chat_serviceBackgroundSelected, getDateBackground());
+        colors.put(Theme.key_chat_inQuote, getQuoteBackground(false));
+        colors.put(Theme.key_chat_outQuote, getQuoteBackground(true));
+        colors.put(Theme.key_chat_inReplyLine, accent);
+        colors.put(Theme.key_chat_outReplyLine, accent);
+        colors.put(Theme.key_chat_outReplyLine2, accent);
+        colors.put(Theme.key_chat_inReplyNameText, accent);
+        colors.put(Theme.key_chat_outReplyNameText, onSecondaryContainer);
+        colors.put(Theme.key_chat_inReplyMessageText, onSurface);
+        colors.put(Theme.key_chat_outReplyMessageText, onSurface);
+        colors.put(Theme.key_chat_inReplyMediaMessageText, onSurfaceVariant);
+        colors.put(Theme.key_chat_outReplyMediaMessageText, onSurfaceVariant);
+        colors.put(Theme.key_chat_inReplyMediaMessageSelectedText, onSurfaceVariant);
+        colors.put(Theme.key_chat_outReplyMediaMessageSelectedText, onSurfaceVariant);
+        colors.put(Theme.key_chat_messagePanelBackground, background);
+        colors.put(Theme.key_chat_messagePanelShadow, 0x00000000);
+        colors.put(Theme.key_chat_messagePanelText, onSurface);
+        colors.put(Theme.key_chat_messagePanelHint, onSurfaceVariant);
+        colors.put(Theme.key_chat_messagePanelCursor, accent);
+        colors.put(Theme.key_chat_messagePanelIcons, onSurfaceVariant);
+        colors.put(Theme.key_chat_messagePanelSend, accent);
+        colors.put(Theme.key_chat_messagePanelVoicePressed, accent);
+        colors.put(Theme.key_chat_messagePanelVoiceBackground, accent);
+        colors.put(Theme.key_chat_messagePanelVoiceDuration, onSurfaceVariant);
+        colors.put(Theme.key_chat_recordedVoiceBackground, accent);
+        colors.put(Theme.key_chat_recordedVoiceDarkerBackground, ColorUtils.blendARGB(accent, Color.BLACK, 0.16f));
+        colors.put(Theme.key_chat_recordedVoicePlayPause, onPrimary);
+        colors.put(Theme.key_chat_recordedVoiceProgress, ColorUtils.blendARGB(accent, Color.WHITE, 0.35f));
+        colors.put(Theme.key_chat_recordedVoiceProgressInner, 0x00000000);
+        colors.put(Theme.key_chat_recordTime, onSurfaceVariant);
+        colors.put(Theme.key_chat_recordVoiceCancel, accent);
+        colors.put(Theme.key_chat_reactionServiceButtonBackgroundSelected, pill);
+        colors.put(Theme.key_chat_reactionServiceButtonTextSelected, onSecondaryContainer);
 
         colors.put(Theme.key_windowBackgroundWhiteBlueText, accent);
         colors.put(Theme.key_windowBackgroundWhiteBlueText2, accent);
@@ -261,20 +421,17 @@ public final class SkyPalette {
         colors.put(Theme.key_featuredStickers_addButtonPressed, pressedAccent);
         colors.put(Theme.key_switchTrackChecked, accent);
         colors.put(Theme.key_switch2TrackChecked, accent);
+        colors.put(Theme.key_switchTrack, onSurfaceVariant);
+        colors.put(Theme.key_switch2Track, onSurfaceVariant);
         colors.put(Theme.key_dialogFloatingButton, accent);
         colors.put(Theme.key_chat_messageLinkIn, accent);
         colors.put(Theme.key_chat_messageLinkOut, accent);
         colors.put(Theme.key_glass_tabSelected, pill);
         colors.put(Theme.key_glass_tabSelectedText, accent);
         colors.put(Theme.key_actionBarDefaultSelector, pill);
-        colors.put(Theme.key_profile_actionBackground, pill);
+        colors.put(Theme.key_profile_actionBackground, secondaryContainer);
         colors.put(Theme.key_profile_actionPressedBackground, pressedPill);
-        colors.put(Theme.key_profile_actionIcon, accent);
-        colors.put(Theme.key_chat_outBubble, dark ? 0xFF1D4266 : OUT_BUBBLES[index]);
-        colors.put(Theme.key_chat_outBubbleSelected, ColorUtils.blendARGB(dark ? 0xFF1D4266 : OUT_BUBBLES[index], accent, 0.10f));
-        colors.put(Theme.key_chat_outBubbleGradientAnimated, 0);
-        colors.delete(Theme.key_chat_outBubbleGradient1);
-        colors.delete(Theme.key_chat_outBubbleGradient2);
-        colors.delete(Theme.key_chat_outBubbleGradient3);
+        colors.put(Theme.key_profile_actionIcon, onSecondaryContainer);
+        colors.put(Theme.key_listSelector, ColorUtils.setAlphaComponent(accent, dark ? 0x26 : 0x18));
     }
 }

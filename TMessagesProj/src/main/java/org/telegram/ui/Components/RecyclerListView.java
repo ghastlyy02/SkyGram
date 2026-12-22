@@ -3530,7 +3530,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private boolean useSegmentedSections() {
-        return segmentedSectionsEnabled && ExteraConfig.getDividerStyle() == DividerStyle.SEGMENTS;
+        return ExteraConfig.getSkyTheme() || (segmentedSectionsEnabled && ExteraConfig.getDividerStyle() == DividerStyle.SEGMENTS);
+    }
+
+    private int getSegmentedSectionGapDp() {
+        return ExteraConfig.getSkyTheme() ? 3 : SEGMENTED_SECTION_GAP_DP;
+    }
+
+    private float getSegmentedSectionInnerRadius() {
+        return dp(ExteraConfig.getSkyTheme() ? 8 : 4);
     }
 
     public static boolean isRoundSectionView(View view) {
@@ -3781,7 +3789,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                         if (first) outRect.top = enableTopPadding ? padding : dp(4);
                         if (this.parent.useSegmentedSections() && isSectionPosition(adapter, position - 1)) {
-                            outRect.top += dp(SEGMENTED_SECTION_GAP_DP);
+                            outRect.top += dp(getSegmentedSectionGapDp());
                         }
                         if (last) outRect.bottom = padding;
 
@@ -3917,7 +3925,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (!hasAbove && !hasBelow && isRoundSectionView(child)) {
             return getSingleSectionRadius(rect);
         }
-        return hasAbove ? Math.min(sectionRadius, dp(4)) : sectionRadius;
+        return hasAbove ? Math.min(sectionRadius, getSegmentedSectionInnerRadius()) : sectionRadius;
     }
 
     private float getSegmentedSectionBottomRadius(View child, RectF rect) {
@@ -3926,7 +3934,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (!hasAbove && !hasBelow && isRoundSectionView(child)) {
             return getSingleSectionRadius(rect);
         }
-        return hasBelow ? Math.min(sectionRadius, dp(4)) : sectionRadius;
+        return hasBelow ? Math.min(sectionRadius, getSegmentedSectionInnerRadius()) : sectionRadius;
     }
 
     private void drawSegmentedSectionBackground(Canvas canvas, View child) {
@@ -4147,6 +4155,39 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
+        final boolean sky = ExteraConfig.getSkyTheme();
+        if (sky) {
+            final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            if (!dark && alpha > 0.01f) {
+                sectionBackgroundPaint.setColor(multAlpha(SkyPalette.getCardShadow(), alpha * 0.9f));
+                AndroidUtilities.rectTmp.set(rect.left + dp(1), rect.top + dp(2), rect.right - dp(1), rect.bottom + dp(2));
+                if (topRadius <= 0 && bottomRadius <= 0) {
+                    canvas.drawRect(AndroidUtilities.rectTmp, sectionBackgroundPaint);
+                } else if (topRadius == bottomRadius) {
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, topRadius, topRadius, sectionBackgroundPaint);
+                } else {
+                    sectionBackgroundPath.rewind();
+                    radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+                    radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+                    sectionBackgroundPath.addRoundRect(AndroidUtilities.rectTmp, radii, Path.Direction.CW);
+                    canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+                }
+                AndroidUtilities.rectTmp.set(rect);
+            }
+            sectionBackgroundPaint.setColor(multAlpha(SkyPalette.getSurfaceContainer(), alpha));
+            if (topRadius <= 0 && bottomRadius <= 0) {
+                canvas.drawRect(rect, sectionBackgroundPaint);
+            } else if (topRadius == bottomRadius) {
+                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
+            } else {
+                sectionBackgroundPath.rewind();
+                radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+                radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+                sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
+                canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+            }
+            return;
+        }
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
@@ -4446,7 +4487,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             Utilities.Callback5<Float, Float, Float, Float, Float> drawRoundRect
         ) {
             final float innerRadius = Math.min(roundRadius, dp(4));
-            final float connectGap = dp(SEGMENTED_SECTION_GAP_DP) + CONNECT_TOLERANCE;
+            final float connectGap = dp(getSegmentedSectionGapDp()) + CONNECT_TOLERANCE;
             for (int i = 0; i < sections.size(); i++) {
                 Section section = sections.get(i);
                 if (section.alpha < 0.001f) {

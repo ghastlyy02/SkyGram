@@ -32,6 +32,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -50,6 +51,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -173,6 +175,7 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.MenuDrawable;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -529,6 +532,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
+    private ActionBarMenuItem skyMarkReadItem;
+    private ActionBarMenuItem skySearchButtonItem;
     private ActionBarMenuItem speedItem;
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
@@ -3102,11 +3107,47 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void styleSkyHeaderButton(ActionBarMenuItem item) {
+        if (item == null) {
+            return;
+        }
+        ViewGroup.LayoutParams rawLp = item.getLayoutParams();
+        if (rawLp instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) rawLp;
+            lp.width = dp(42);
+            lp.height = dp(42);
+            lp.gravity = Gravity.CENTER_VERTICAL;
+            lp.setMargins(dp(3), 0, dp(3), 0);
+        } else if (rawLp != null) {
+            rawLp.width = dp(42);
+            rawLp.height = dp(42);
+        }
+        GradientDrawable content = new GradientDrawable();
+        content.setColor(SkyPalette.getSurfaceContainer());
+        content.setCornerRadius(dp(14));
+        item.setBackground(new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(SkyPalette.getAccent(), 46)), content, null));
+        item.setIconColor(SkyPalette.getOnSurface());
+        item.setVisibility(View.VISIBLE);
+        item.setAlpha(1f);
+    }
+
     private void applyActionBarTitleStyle() {
         if (actionBar == null) {
             return;
         }
         actionBar.getTitlesContainer().setTranslationX(hasMainTabs ? dp(4) : 0);
+        if (ExteraConfig.getSkyTheme() && !onlySelect && folderId == 0 && communityId == 0) {
+            actionBar.setForceDisableCenterTitle(true);
+            SimpleTextView titleView = actionBar.getTitleTextView();
+            if (titleView != null) {
+                titleView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                titleView.setTextSize(26);
+                titleView.setPadding(0, dp(8), 0, dp(8));
+            }
+            actionBar.getTitlesContainer().setTranslationX(dp(4));
+            ThemeBind.actionBarTitleColor(actionBar, Theme.key_actionBarDefaultTitle, getResourceProvider());
+            return;
+        }
         if (hasMainTabs) {
             ThemeBind.actionBarTitleColor(actionBar, Theme.key_telegram_color_dialogsLogo, getResourceProvider());
         } else if (folderId != 0) {
@@ -3651,6 +3692,37 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         searchItem.setSearchFieldHint(getString(R.string.Search));
         searchItem.setContentDescription(getString(R.string.Search));
+        if (ExteraConfig.getSkyTheme() && !onlySelect && searchString == null && folderId == 0 && communityId == 0) {
+            if (passcodeItem != null) {
+                menu.removeView(passcodeItem);
+            }
+            if (optionsItem != null) {
+                optionsItem.setVisibility(View.GONE);
+            }
+            skyMarkReadItem = menu.addItem(20, R.drawable.msg_markread);
+            skyMarkReadItem.setContentDescription(LocaleController.getString(R.string.MarkAllAsRead));
+            skyMarkReadItem.setOnClickListener(v -> {
+                getMessagesStorage().readAllDialogs(0);
+                try {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                } catch (Exception ignored) {}
+            });
+            skySearchButtonItem = menu.addItem(21, R.drawable.outline_header_search);
+            skySearchButtonItem.setContentDescription(LocaleController.getString(R.string.Search));
+            skySearchButtonItem.setOnClickListener(v -> {
+                showSearch(true, false, true);
+                fragmentSearchFieldWatcher.toggleSearch(true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    fragmentSearchField.editText.requestFocus();
+                    AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+                }, 100);
+            });
+            passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);
+            passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));
+            styleSkyHeaderButton(skyMarkReadItem);
+            styleSkyHeaderButton(skySearchButtonItem);
+            styleSkyHeaderButton(passcodeItem);
+        }
         if (onlySelect) {
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
             if (initialDialogsType == DIALOGS_TYPE_BOT_SELECT_VERIFY) {
@@ -3716,10 +3788,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitle(currentAccount), statusDrawable);
-                updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
+                if (ExteraConfig.getSkyTheme()) {
+                    actionBar.setTitle(actionBarDefaultTitle = LocaleController.getString(R.string.Chats));
+                } else {
+                    SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
+                    ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    actionBar.setTitle(actionBarDefaultTitle = LocaleUtils.getActionBarTitle(currentAccount), statusDrawable);
+                    updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
+                }
             }
             if (folderId == 0) {
                 actionBar.setSupportsHolidayImage(true);
@@ -4274,6 +4350,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
             viewPage.listView.setClipToPadding(false);
             viewPage.listView.setPivotY(0);
+            if (ExteraConfig.getSkyTheme()) {
+                viewPage.listView.addItemDecoration(new RecyclerView.ItemDecoration() {
+                    @Override
+                    public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
+                        if (view instanceof DialogCell) {
+                            outRect.left = dp(12);
+                            outRect.right = dp(12);
+                            outRect.top = dp(3);
+                            outRect.bottom = dp(3);
+                        }
+                    }
+                });
+            }
             if (initialDialogsType == DIALOGS_TYPE_BOT_REQUEST_PEER) {
                 ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
             }
@@ -14390,12 +14479,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float drawerFactor = ExteraConfig.getNavigationDrawer() ? 0f : 1f;
-        final float factor = factor1 * factor2 * factor3 * drawerFactor;
+        final float factor = ExteraConfig.getSkyTheme() ? 0f : factor1 * factor2 * factor3 * drawerFactor;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 
     private void checkUi_itemPasscodeVisibility() {
-        final float factor0 = SharedConfig.passcodeHash.isEmpty() ? 0 : 1;
+        final float factor0 = SharedConfig.passcodeHash.isEmpty() && !ExteraConfig.getSkyTheme() ? 0 : 1;
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

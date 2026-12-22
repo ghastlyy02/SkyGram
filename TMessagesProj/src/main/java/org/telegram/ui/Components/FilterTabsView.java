@@ -69,6 +69,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -404,6 +405,15 @@ public class FilterTabsView extends FrameLayout {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
             }
+            final boolean skyActive = ExteraConfig.getSkyTheme() && currentTab.id == selectedTabId;
+            if (ExteraConfig.getSkyTheme()) {
+                if (skyActive) {
+                    counterPaint.setColor(SkyPalette.getSecondaryContainer());
+                    rect.set(dp(4), dp(3), getMeasuredWidth() - dp(4), getMeasuredHeight() - dp(3));
+                    canvas.drawRoundRect(rect, dp(18), dp(18), counterPaint);
+                }
+                textPaint.setColor(skyActive ? SkyPalette.getOnSecondaryContainer() : SkyPalette.getOnSurfaceVariant());
+            }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
             float counterWidth;
@@ -554,6 +564,11 @@ public class FilterTabsView extends FrameLayout {
                     counterPaint.setColor(textPaint.getColor());
                 }
 
+                if (ExteraConfig.getSkyTheme()) {
+                    final boolean activeCounter = currentTab.id == selectedTabId;
+                    counterPaint.setColor(activeCounter ? SkyPalette.getAccent() : SkyPalette.getOnSurfaceVariant());
+                    textCounterPaint.setColor(activeCounter ? SkyPalette.getOnPrimary() : SkyPalette.getOnSurface());
+                }
                 float x;
                 float titleWidth = currentTab.titleWidth;
                 if (animateTextChange) {

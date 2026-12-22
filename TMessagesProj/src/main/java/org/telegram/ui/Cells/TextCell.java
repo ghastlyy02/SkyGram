@@ -30,6 +30,7 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.exteragram.messenger.ExteraConfig;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.FileLog;
@@ -45,6 +46,7 @@ import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
 import org.telegram.ui.Components.Switch;
 import org.telegram.ui.FilterCreateActivity;
 import org.telegram.ui.PeerColorActivity;
@@ -62,6 +64,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     private ImageView valueImageView;
     public int leftPadding;
     private boolean needDivider;
+    private SkyMorphBadgeDrawable colorfulIconDrawable;
     private int valueAvailableWidth;
     public int offsetFromImage = 71;
     public int heightDp = 50;
@@ -703,10 +706,10 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setColorFilter(filter ? new PorterDuffColorFilter(Theme.isCurrentThemeMonet() ? Theme.getColor(Theme.key_chats_actionIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN) : null);
 
         final boolean border = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        SettingsActivity.SettingCell.Background drawable = new SettingsActivity.SettingCell.Background();
-        drawable.setColor(colorTop, colorBottom, filter && Theme.isCurrentThemeMonet());
-        drawable.setDrawBorder(border);
-        imageView.setBackground(drawable);
+        colorfulIconDrawable = new SkyMorphBadgeDrawable();
+        colorfulIconDrawable.setColor(colorTop, colorBottom, filter && Theme.isCurrentThemeMonet());
+        colorfulIconDrawable.setDrawBorder(border);
+        imageView.setBackground(colorfulIconDrawable);
     }
 
     public void setTextAndCheck(CharSequence text, boolean checked, boolean divider) {
@@ -916,7 +919,19 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     @Override
+    public void setPressed(boolean pressed) {
+        final boolean wasPressed = isPressed();
+        super.setPressed(pressed);
+        if (wasPressed != pressed && colorfulIconDrawable != null && ExteraConfig.getSkyTheme()) {
+            colorfulIconDrawable.animatePress(pressed);
+        }
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
+        if (ExteraConfig.getSkyTheme()) {
+            return;
+        }
         if (needDivider) {
             Paint paint = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : null;
             if (paint == null) {
@@ -956,6 +971,11 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setNeedDivider(boolean needDivider) {
+        if (ExteraConfig.getSkyTheme()) {
+            this.needDivider = false;
+            setWillNotDraw(true);
+            return;
+        }
         if (this.needDivider != needDivider) {
             this.needDivider = needDivider;
             setWillNotDraw(!needDivider);

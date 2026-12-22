@@ -117,6 +117,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -1472,135 +1473,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             );
         }
 
-        public static class Background extends Drawable {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private LinearGradient gradient, strokeGradient;
-            private final Matrix matrix = new Matrix();
-            private int topColor, bottomColor;
-            private final Path morphPath = new Path();
-            private float morph = 0f;
-            private float spin = 0f;
-            private ValueAnimator morphAnimator;
-            private ValueAnimator spinAnimator;
-
+        public static class Background extends SkyMorphBadgeDrawable {
             public Background() {
-                strokePaint.setStyle(Paint.Style.STROKE);
-                strokeGradient = new LinearGradient(0, 0, 0, dp(28), new int[] { 0x4dffffff, 0, 0x1affffff }, new float[] { 0, 0.5f, 1 }, Shader.TileMode.CLAMP);
-                strokePaint.setShader(strokeGradient);
-            }
-
-            /** Spring press: the round icon background rotates and morphs into a 12-petal cookie. */
-            public void animatePress(final boolean pressed) {
-                if (!ExteraConfig.getCookieAvatars()) {
-                    return;
-                }
-                if (morphAnimator != null) {
-                    morphAnimator.cancel();
-                }
-                final ValueAnimator animator = ValueAnimator.ofFloat(morph, pressed ? 1f : 0f);
-                animator.setDuration(pressed ? 280L : 380L);
-                animator.setInterpolator(new OvershootInterpolator(pressed ? 1.5f : 2.0f));
-                animator.addUpdateListener(a -> {
-                    morph = (float) a.getAnimatedValue();
-                    invalidateSelf();
-                });
-                morphAnimator = animator;
-                animator.start();
-
-                if (pressed) {
-                    if (spinAnimator != null) {
-                        spinAnimator.cancel();
-                    }
-                    final float from = spin;
-                    final ValueAnimator spinner = ValueAnimator.ofFloat(from, from + 360f);
-                    spinner.setDuration(520L);
-                    spinner.setInterpolator(new OvershootInterpolator(1.2f));
-                    spinner.addUpdateListener(a -> {
-                        spin = (float) a.getAnimatedValue();
-                        invalidateSelf();
-                    });
-                    spinAnimator = spinner;
-                    spinner.start();
-                }
-            }
-
-            public void setColor(int topColor, int bottomColor) {
-                setColor(topColor, bottomColor, Theme.isCurrentThemeMonet() && (topColor != 0 || bottomColor != 0));
-            }
-
-            public void setColor(int topColor, int bottomColor, boolean applyMonet) {
-                this.topColor = topColor;
-                this.bottomColor = bottomColor;
-                var monetColor = Theme.getColor(Theme.key_chats_actionBackground);
-                gradient = new LinearGradient(0, 0, 0, dp(28), new int[] { applyMonet ? monetColor : topColor, applyMonet ? monetColor : bottomColor }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
-                paint.setShader(gradient);
-                invalidateSelf();
-            }
-
-            public void updateColors() {
-                if (gradient != null) {
-                    setColor(topColor, bottomColor);
-                }
-            }
-
-            private boolean border;
-            public void setDrawBorder(boolean drawBorder) {
-                this.border = drawBorder && !Theme.isCurrentThemeMonet() && ExteraConfig.getGlassOutlineStyle() == GlassOutlineStyle.GLARE;
-            }
-
-            private void buildMorphPath(float w, float h, float amount) {
-                morphPath.rewind();
-                final float min = Math.min(w, h);
-                final float cx = w / 2f;
-                final float cy = h / 2f;
-                final float lobes = 12f;
-                final int steps = 160;
-                final float baseRadius = min * (0.5f - 0.0175f * amount);
-                final float amplitude = min * 0.0175f * amount;
-                for (int i = 0; i <= steps; i++) {
-                    final double angle = Math.PI * 2.0 * i / steps;
-                    final float r = baseRadius + amplitude * (float) Math.cos(lobes * angle);
-                    final float x = cx + r * (float) Math.cos(angle);
-                    final float y = cy + r * (float) Math.sin(angle);
-                    if (i == 0) {
-                        morphPath.moveTo(x, y);
-                    } else {
-                        morphPath.lineTo(x, y);
-                    }
-                }
-                morphPath.close();
-            }
-
-            @Override
-            public void draw(@NonNull Canvas canvas) {
-                final var bounds = getBounds();
-                if (bounds.isEmpty()) {
-                    return;
-                }
-                buildMorphPath(bounds.width(), bounds.height(), morph);
-                final int save = canvas.save();
-                canvas.translate(bounds.left, bounds.top);
-                if (spin != 0f) {
-                    canvas.rotate(spin, bounds.width() / 2f, bounds.height() / 2f);
-                }
-                canvas.drawPath(morphPath, paint);
-
-                if (border) {
-                    final float sw = dp(1);
-                    strokePaint.setStrokeWidth(sw);
-                    canvas.drawPath(morphPath, strokePaint);
-                }
-                canvas.restoreToCount(save);
-            }
-
-            @Override
-            public void setAlpha(int alpha) {}
-            @Override
-            public void setColorFilter(@Nullable ColorFilter colorFilter) {}
-            @Override
-            public int getOpacity() {
-                return PixelFormat.TRANSPARENT;
+                super();
             }
         }
 

@@ -92,6 +92,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.DialogsAdapter;
@@ -188,6 +189,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean nameIsEllipsized;
     private Paint topicCounterPaint;
     private Paint counterPaintOutline;
+    private Paint skyCardPaint;
+    private Paint skyStrokePaint;
+    private Paint skyTextPaint;
+    private final RectF skyCardRect = new RectF();
+    private boolean skyArchiveRow;
     public float chekBoxPaddingTop = 42;
     private boolean needEmoji;
     private boolean hasNameInMessage;
@@ -2460,9 +2466,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (!LocaleController.isRTL) {
-            nameWidth = getMeasuredWidth() - nameLeft - dp(14 + 8) - timeWidth;
+            nameWidth = getMeasuredWidth() - nameLeft - dp(14 + 8) - timeWidth - (ExteraConfig.getSkyTheme() && currentDialogFolderId != 0 ? dp(52) : 0);
         } else {
-            nameWidth = getMeasuredWidth() - nameLeft - dp(messagePaddingStart + 5 + 8) - timeWidth;
+            nameWidth = getMeasuredWidth() - nameLeft - dp(messagePaddingStart + 5 + 8) - timeWidth - (ExteraConfig.getSkyTheme() && currentDialogFolderId != 0 ? dp(52) : 0);
             nameLeft += timeWidth;
         }
         if (drawNameLock) {
@@ -2613,7 +2619,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             pinTop = dp(43);
             countTop = dp(42.33f);
             checkDrawTop = dp(13);
-            messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 21);
+            messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 21) - (ExteraConfig.getSkyTheme() && currentDialogFolderId != 0 ? dp(52) : 0);
 
             if (LocaleController.isRTL) {
                 buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(16);
@@ -2636,7 +2642,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             pinTop = dp(39);
             countTop = isTopic ? dp(35f) : dp(38f);
             checkDrawTop = dp(17);
-            messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 20 - (LocaleController.isRTL ? 0 : 12));
+            messageWidth = getMeasuredWidth() - dp(messagePaddingStart + 20 - (LocaleController.isRTL ? 0 : 12)) - (ExteraConfig.getSkyTheme() && currentDialogFolderId != 0 ? dp(52) : 0);
 
             if (LocaleController.isRTL) {
                 buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(22);
@@ -4074,12 +4080,82 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     @SuppressLint("DrawAllocation")
     @Override
+    private void drawSkyRowBackground(Canvas canvas) {
+        final float w = getMeasuredWidth();
+        final float h = getMeasuredHeight();
+        if (w <= 0 || h <= 0) return;
+        if (skyCardPaint == null) {
+            skyCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skyStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skyStrokePaint.setStyle(Paint.Style.STROKE);
+            skyStrokePaint.setStrokeWidth(Math.max(1f, dp(1)));
+            skyTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skyTextPaint.setTextAlign(Paint.Align.CENTER);
+            skyTextPaint.setTypeface(AndroidUtilities.bold());
+            skyTextPaint.setTextSize(dp(12));
+        }
+        final boolean archive = currentDialogFolderId != 0;
+        skyArchiveRow = archive;
+        final float right = archive ? w - dp(52) : w;
+        final boolean dark = Theme.isCurrentThemeDark();
+        skyCardRect.set(0, 0, right, h);
+        if (!dark) {
+            skyCardPaint.setColor(SkyPalette.getCardShadow());
+            canvas.drawRoundRect(skyCardRect.left + dp(1), skyCardRect.top + dp(1.5f), skyCardRect.right - dp(1), skyCardRect.bottom + dp(1.5f), dp(22), dp(22), skyCardPaint);
+        }
+        skyCardPaint.setColor(SkyPalette.getSurfaceContainer());
+        canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyCardPaint);
+        if (!dark) {
+            skyStrokePaint.setColor(SkyPalette.getOutline());
+            canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyStrokePaint);
+        }
+    }
+
+    private void drawSkyArchiveTile(Canvas canvas) {
+        if (!ExteraConfig.getSkyTheme() || currentDialogFolderId == 0 || inPreviewMode || translationX != 0 || cornerProgress != 0f) {
+            return;
+        }
+        final float w = getMeasuredWidth();
+        final float h = getMeasuredHeight();
+        final float tile = dp(44);
+        final float left = w - tile;
+        final float top = (h - tile) / 2f;
+        skyCardRect.set(left, top, w, top + tile);
+        final boolean dark = Theme.isCurrentThemeDark();
+        if (!dark) {
+            skyCardPaint.setColor(SkyPalette.getCardShadow());
+            canvas.drawRoundRect(left + dp(1), top + dp(1.5f), w - dp(1), top + tile + dp(1.5f), dp(22), dp(22), skyCardPaint);
+        }
+        skyCardPaint.setColor(SkyPalette.getSurfaceContainer());
+        canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyCardPaint);
+        if (!dark) {
+            skyStrokePaint.setColor(SkyPalette.getOutline());
+            canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyStrokePaint);
+        }
+        final int count = Math.max(0, unreadCount);
+        final String text = count > 99 ? "99+" : String.valueOf(count);
+        if (count > 0) {
+            skyCardPaint.setColor(SkyPalette.getAccent());
+            canvas.drawCircle(w - tile / 2f, h / 2f, dp(15), skyCardPaint);
+            skyTextPaint.setColor(SkyPalette.getOnPrimary());
+        } else {
+            skyTextPaint.setColor(SkyPalette.getOnSurfaceVariant());
+        }
+        final float baseline = h / 2f - (skyTextPaint.descent() + skyTextPaint.ascent()) / 2f;
+        canvas.drawText(text, w - tile / 2f, baseline, skyTextPaint);
+    }
+
     protected void onDraw(Canvas canvas) {
         if (currentDialogId == 0 && customDialog == null) {
             return;
         }
         if (!visibleOnScreen) {
             return;
+        }
+
+        skyArchiveRow = false;
+        if (ExteraConfig.getSkyTheme() && !inPreviewMode && translationX == 0 && cornerProgress == 0f) {
+            drawSkyRowBackground(canvas);
         }
 
         boolean needInvalidate = false;
@@ -4439,6 +4515,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (timeLayout != null && currentDialogFolderId == 0) {
                 canvas.save();
+                if (ExteraConfig.getSkyTheme() && skyCardPaint != null) {
+                    skyCardPaint.setColor(SkyPalette.getSurfaceContainerLow());
+                    float pillLeft = timeLeft - dp(6);
+                    float pillTop = timeTop - dp(2);
+                    float pillRight = timeLeft + timeLayout.getWidth() + dp(6);
+                    float pillBottom = timeTop + timeLayout.getHeight() + dp(2);
+                    rect.set(pillLeft, pillTop, pillRight, pillBottom);
+                    canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, skyCardPaint);
+                }
                 canvas.translate(timeLeft, timeTop);
 
                 final TextPaint timeTextPaint = getTimeTextPaint();
@@ -4850,7 +4935,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.drawRoundRect(rect, 10.5f * AndroidUtilities.density, 10.5f * AndroidUtilities.density, Theme.dialogs_errorPaint);
                 setDrawableBounds(Theme.dialogs_errorDrawable, errorLeft + dp(4.5f), errorTop + dp(5));
                 Theme.dialogs_errorDrawable.draw(canvas);
-            } else if ((drawCount || drawMention) && drawCount2 || countChangeProgress != 1f || drawReactionMention || reactionsMentionsChangeProgress != 1f || drawPollVotesMention || pollVotesMentionsVisibility > 0) {
+            } else if (!(ExteraConfig.getSkyTheme() && currentDialogFolderId != 0) && ((drawCount || drawMention) && drawCount2 || countChangeProgress != 1f || drawReactionMention || reactionsMentionsChangeProgress != 1f || drawPollVotesMention || pollVotesMentionsVisibility > 0)) {
                 final boolean drawCounterMuted = isCounterMuted();
                 drawCounter(canvas, drawCounterMuted, countTop, countLeft, countLeftOld, 1f, false);
                 if (drawMention) {
@@ -5243,6 +5328,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         emojiStatusView.setVisibility(emojiStatusVisible ? View.VISIBLE : View.INVISIBLE);
         botVerificationView.setVisibility(botVerificationVisible ? View.VISIBLE : View.INVISIBLE);
+
+        if (skyArchiveRow) {
+            drawSkyArchiveTile(canvas);
+        }
 
         if (needInvalidate) {
             invalidate();
