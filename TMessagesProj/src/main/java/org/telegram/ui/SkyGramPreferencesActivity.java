@@ -279,6 +279,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
                 ExteraConfig.getAntiDeleteMessages(), value -> ExteraConfig.setAntiDeleteMessages(value));
         addCompactToggle(context, designCard, R.string.SkyGramFakePentagon, R.drawable.msg_smile_status,
                 ExteraConfig.getFakePentagonStatus(), value -> ExteraConfig.setFakePentagonStatus(value));
+        addSkyTranslucentToggle(context, designCard);
 
         // ---- "Разделы" heading ----
         TextView sectionsTitle = makeText(context, LocaleController.getString(R.string.SkyGramSectionsTitle), 16f, TEXT_ACCENT, true);
@@ -980,6 +981,38 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         row.addView(label, linearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(8), 0));
 
         Switch toggle = createSwitch(context, checked, setter, badge);
+        row.addView(toggle, linearParams(dp(46), dp(28), 0, 0, 0, 0, 0));
+
+        row.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            toggle.setChecked(!toggle.isChecked(), true);
+        });
+        card.addView(row, linearParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                0, 0, 0, 0, 0));
+    }
+
+    /** SkyGram: translucency of the bottom pill bar, applied live to every open bar. */
+    private void addSkyTranslucentToggle(Context context, LinearLayout card) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(46));
+        row.setPadding(0, dp(3), 0, dp(3));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        final boolean checked = MainTabsLayout.isBottomBarTranslucent();
+        MorphBadgeView badge = new MorphBadgeView(context, R.drawable.msg2_animations);
+        badge.setChecked(checked, false);
+        badges.add(badge);
+        row.addView(badge, linearParams(dp(34), dp(34), 0, 0, 0, dp(10), 0));
+
+        TextView label = makeText(context, "Прозрачность нижней панели", 14.5f, TEXT_PRIMARY, false);
+        label.setLineSpacing(dp(2), 1f);
+        row.addView(label, linearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(8), 0));
+
+        Switch toggle = createSwitch(context, checked, value -> MainTabsLayout.setBottomBarTranslucent(value), badge);
         row.addView(toggle, linearParams(dp(46), dp(28), 0, 0, 0, 0, 0));
 
         row.setOnClickListener(v -> {

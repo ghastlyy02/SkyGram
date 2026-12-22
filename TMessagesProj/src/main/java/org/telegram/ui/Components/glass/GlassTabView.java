@@ -187,12 +187,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int iconSize = dp(24);
         // Icon + gap + label are laid out as one group, centered while expanding and with the
         // icon alone centered when collapsed. Nothing ever clips the label horizontally.
-        final int labelWidth = (int) Math.ceil(measureTextWidth(13f));
-        final int groupWidth = iconSize + dp(6) + labelWidth;
-        final float progress = MathUtils.clamp(skyExpandProgress, 0f, 1f);
-        final int collapsedIconLeft = (w - iconSize) / 2;
-        final int expandedIconLeft = Math.max(dp(4), (w - groupWidth) / 2);
-        final int iconLeft = Math.round(lerp(collapsedIconLeft, expandedIconLeft, progress));
+        final int iconLeft = skyIconLeft(w);
         final int iconTop = Math.max(0, (h - iconSize) / 2);
         imageView.layout(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
         if (backupImageView != null) {
@@ -213,6 +208,30 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     /** Expand progress driven by MainTabsLayout: 0 = icon only, 1 = icon + full label. */
     private float skyExpandProgress;
 
+    private static boolean skyIsLightTheme() {
+        return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) > 0.5f;
+    }
+
+    /** Same icon position the layout uses, so the counter badge can sit on the icon corner. */
+    private int skyIconLeft(int w) {
+        final int iconSize = dp(24);
+        final int labelWidth = (int) Math.ceil(measureTextWidth(13f));
+        final int groupWidth = iconSize + dp(6) + labelWidth;
+        final float progress = MathUtils.clamp(skyExpandProgress, 0f, 1f);
+        final int collapsedIconLeft = (w - iconSize) / 2;
+        final int expandedIconLeft = Math.max(dp(4), (w - groupWidth) / 2);
+        return Math.round(lerp(collapsedIconLeft, expandedIconLeft, progress));
+    }
+
+    @Override
+    public boolean performClick() {
+        // Start the pill animation before the click listener switches the fragment / pager.
+        if (skyPill && getParent() instanceof MainTabsLayout) {
+            ((MainTabsLayout) getParent()).onSkyTabClicked(this);
+        }
+        return super.performClick();
+    }
+
     public void setSkyExpandProgress(float progress) {
         if (!skyPill) {
             return;
@@ -230,10 +249,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (!skyPill) {
             return;
         }
-        final float f = MathUtils.clamp(skyExpandProgress, 0f, 1f);
-        textView.setAlpha(f);
-        textView.setTranslationX((1f - f) * dp(6));
-        final int visibility = f > 0.01f ? VISIBLE : INVISIBLE;
+        final float progress = MathUtils.clamp(skyExpandProgress, 0f, 1f);
+        // The label only fades in once the pill is a quarter open, so a half-clipped "Ч." is
+        // never visible; by the time it is opaque the full word fits.
+        final float alpha = MathUtils.clamp((progress - 0.25f) / 0.75f, 0f, 1f);
+        textView.setAlpha(alpha);
+        textView.setTranslationX((1f - progress) * dp(6));
+        final int visibility = alpha > 0.01f ? VISIBLE : INVISIBLE;
         if (textView.getVisibility() != visibility) {
             textView.setVisibility(visibility);
         }
@@ -299,8 +321,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = skyPill ? dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP / 2 + 11) : viewWidth / 2f + dpf2(11);
-            final float cy = skyPill ? getHeight() / 2f - dpf2(6) : MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
+            final int iconSize = dp(24);
+            // SkyGram: a compact badge pinned to the top-right corner of the icon, so it never
+            // pushes the label aside.
+            final float cx = skyPill
+                    ? skyIconLeft(viewWidth) + iconSize - dp(2)
+                    : viewWidth / 2f + dpf2(11);
+            final float cy = skyPill
+                    ? Math.max(dp(9), (getHeight() - iconSize) / 2f + dp(2))
+                    : MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -332,7 +361,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                if (skyPill) {
+                    paintCounterBackground.setColor(skyIsLightTheme() ? 0xFF0B67A3 : 0xFFCBE6FF);
+                } else {
+                    paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
+                }
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);
@@ -450,7 +483,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         imageView.setColorFilter(filter);
         textView.setTextColor(colorText);
-        counter.setTextColor(Theme.getColor(Theme.key_glass_targetMainTabs));
+        counter.setTextColor(skyPill
+                ? (skyIsLightTheme() ? 0xFFFFFFFF : 0xFF0D151E)
+                : Theme.getColor(Theme.key_glass_targetMainTabs));
     }
 
     @Override
