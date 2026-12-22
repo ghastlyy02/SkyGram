@@ -4079,7 +4079,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private int archiveFadeGradientDrawableColor;
 
     @SuppressLint("DrawAllocation")
-    @Override
     private void drawSkyRowBackground(Canvas canvas) {
         final float w = getMeasuredWidth();
         final float h = getMeasuredHeight();

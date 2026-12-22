@@ -157,7 +157,7 @@ public class SkyMorphBadgeDrawable extends Drawable {
                 && cachedWidth == width && cachedHeight == height && cachedMorph == morph) {
             return;
         }
-        getBounds(cachedBounds);
+        cachedBounds.set(getBounds());
         cachedWidth = width;
         cachedHeight = height;
         cachedMorph = morph;
