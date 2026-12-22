@@ -41,6 +41,9 @@ jobs:
         keytool -genkeypair -v -keystore TMessagesProj/config/exteraGram.jks -alias skygramalias -keyalg RSA -keysize 2048 -validity 10000 -storepass skygramstorepass -keypass skygramkeypass -dname "CN=SkyGram, OU=Dev, O=Ghastly, L=City, S=State, C=RU"
 
     - name: Build APK (Afat Debug)
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         chmod +x gradlew
         ./gradlew assembleFullAfatDebug
