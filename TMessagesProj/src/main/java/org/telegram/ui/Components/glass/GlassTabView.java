@@ -321,14 +321,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final int iconSize = dp(24);
+            final int skyIconSize = dp(24);
             // SkyGram: a compact badge pinned to the top-right corner of the icon, so it never
             // pushes the label aside.
             final float cx = skyPill
-                    ? skyIconLeft(viewWidth) + iconSize - dp(2)
+                    ? skyIconLeft(viewWidth) + skyIconSize - dp(2)
                     : viewWidth / 2f + dpf2(11);
             final float cy = skyPill
-                    ? Math.max(dp(9), (getHeight() - iconSize) / 2f + dp(2))
+                    ? Math.max(dp(9), (getHeight() - skyIconSize) / 2f + dp(2))
                     : MainTabsUiHelper.getMainTabCounterCenterY(mainNavigationTab);
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
