@@ -185,7 +185,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int w = right - left;
         final int h = bottom - top;
         final int iconSize = dp(24);
-        final int iconLeft = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP) / 2 - iconSize / 2;
+        // Icon + gap + label are laid out as one group, centered while expanding and with the
+        // icon alone centered when collapsed. Nothing ever clips the label horizontally.
+        final int labelWidth = (int) Math.ceil(measureTextWidth(13f));
+        final int groupWidth = iconSize + dp(6) + labelWidth;
+        final float progress = MathUtils.clamp(skyExpandProgress, 0f, 1f);
+        final int collapsedIconLeft = (w - iconSize) / 2;
+        final int expandedIconLeft = Math.max(dp(4), (w - groupWidth) / 2);
+        final int iconLeft = Math.round(lerp(collapsedIconLeft, expandedIconLeft, progress));
         final int iconTop = Math.max(0, (h - iconSize) / 2);
         imageView.layout(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
         if (backupImageView != null) {
@@ -194,7 +201,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             backupImageView.layout(iconLeft, avTop, iconLeft + av, avTop + av);
         }
         final int textLeft = iconLeft + iconSize + dp(6);
-        final int textRight = Math.max(textLeft, w - dp(8));
+        final int textRight = Math.max(textLeft, w - dp(4));
         textView.measure(
                 MeasureSpec.makeMeasureSpec(Math.max(0, textRight - textLeft), MeasureSpec.AT_MOST),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST));
@@ -203,11 +210,27 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.layout(textLeft, (h - th) / 2, textLeft + tw, (h + th) / 2);
     }
 
+    /** Expand progress driven by MainTabsLayout: 0 = icon only, 1 = icon + full label. */
+    private float skyExpandProgress;
+
+    public void setSkyExpandProgress(float progress) {
+        if (!skyPill) {
+            return;
+        }
+        final float clamped = MathUtils.clamp(progress, 0f, 1f);
+        if (skyExpandProgress == clamped) {
+            return;
+        }
+        skyExpandProgress = clamped;
+        updateSkyLabel();
+        invalidate();
+    }
+
     private void updateSkyLabel() {
         if (!skyPill) {
             return;
         }
-        final float f = MathUtils.clamp(isSelectedAnimator.getFloatValue(), 0f, 1f);
+        final float f = MathUtils.clamp(skyExpandProgress, 0f, 1f);
         textView.setAlpha(f);
         textView.setTranslationX((1f - f) * dp(6));
         final int visibility = f > 0.01f ? VISIBLE : INVISIBLE;
@@ -388,6 +411,11 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 ? AndroidUtilities.bold()
                 : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
         updateSkyLabel();
+        if (skyPill && selected && getParent() instanceof MainTabsLayout) {
+            // Notify the bar immediately on tap so the pill expands without waiting for a
+            // ViewPager scroll callback.
+            ((MainTabsLayout) getParent()).onSkyTabSelected(this, true);
+        }
     }
 
     public boolean isTabSelected() {

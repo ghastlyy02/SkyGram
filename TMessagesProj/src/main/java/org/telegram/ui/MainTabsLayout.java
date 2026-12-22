@@ -3,6 +3,9 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -12,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -238,57 +242,168 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     // ---- SkyGram Dynamic Expanding Pill ------------------------------------
 
-    private float[] skyFromWidths;
-    private float[] skyToWidths;
-    private int skyTargetSelected = -1;
+    /** Per-tab expand progress: 1 = icon + full label, 0 = icon only. */
+    private float[] skyExpand;
+    private int skyActiveIndex = -1;
     private int skyVisibleMask = -1;
-    private int skyLastInnerWidth = -1;
-    private float skyProgress = 1f;
-    private SpringAnimation skySpring;
+    private boolean skyTapAnimating;
+    private boolean skyIgnorePagerSelection;
+    private ValueAnimator skyTapAnimator;
     private final Paint skyPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private static final FloatPropertyCompat<MainTabsLayout> SKY_PROGRESS = new FloatPropertyCompat<>("skyProgress") {
-        @Override
-        public float getValue(MainTabsLayout layout) {
-            return layout.skyProgress;
+    /** Short grace window after a tap so a still-settling ViewPager cannot collapse the pill. */
+    private final Runnable skyReleasePagerIgnore = () -> {
+        if (!skyIgnorePagerSelection) {
+            return;
         }
-
-        @Override
-        public void setValue(MainTabsLayout layout, float value) {
-            layout.skyProgress = value;
-            layout.requestLayout();
-            layout.invalidate();
-        }
+        skyIgnorePagerSelection = false;
+        requestLayout();
+        invalidate();
     };
 
-    private float[] computeSkyWidths(int childCount, int mask, int selected, int innerWidth) {
-        final float[] out = new float[childCount];
-        int visibleCount = 0;
-        for (int a = 0; a < childCount; a++) {
-            if ((mask & (1 << a)) != 0) visibleCount++;
-        }
-        final float iconSlot = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP);
-        float selectedWidth = 0;
-        if (selected >= 0 && selected < childCount) {
-            float label = 0;
-            final View sel = getChildAt(selected);
-            if (sel instanceof MainTabsLayout.Tab) {
-                label = ((MainTabsLayout.Tab) sel).measureTextWidth(13f);
+    private static final long SKY_EXPAND_DURATION_MS = 260L;
+
+    private void ensureSkyExpand(int childCount) {
+        if (skyExpand == null || skyExpand.length < childCount) {
+            final float[] old = skyExpand;
+            skyExpand = new float[childCount];
+            if (old != null) {
+                System.arraycopy(old, 0, skyExpand, 0, old.length);
             }
-            // Exactly the full word plus the icon: never clips the label.
-            selectedWidth = iconSlot + label + dp(12);
+            if (skyActiveIndex >= 0 && skyActiveIndex < childCount) {
+                skyExpand[skyActiveIndex] = 1f;
+            }
         }
-        // Inactive tabs are icon-only, so the capsule stays compact with no empty holes.
-        final float otherWidth = iconSlot;
-        float total = selectedWidth + otherWidth * Math.max(0, visibleCount - 1);
-        final float scale = total > innerWidth && total > 0 ? innerWidth / total : 1f;
+    }
+
+    /**
+     * The single source of truth for the expanded tab. Taps, programmatic selection and swipes
+     * all end up here, so the pill always expands exactly once with the same overshoot motion.
+     */
+    private void startSkyExpandAnimation(int newIndex, boolean animated) {
+        final int childCount = getChildCount();
+        if (newIndex < 0 || newIndex >= childCount) {
+            return;
+        }
+        ensureSkyExpand(childCount);
+        final int oldIndex = skyActiveIndex;
+        skyActiveIndex = newIndex;
+        if (!animated) {
+            final ValueAnimator previous = skyTapAnimator;
+            skyTapAnimator = null;
+            if (previous != null) {
+                previous.cancel();
+            }
+            skyTapAnimating = false;
+            skyIgnorePagerSelection = false;
+            AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
+            for (int c = 0; c < childCount; c++) {
+                skyExpand[c] = c == newIndex ? 1f : 0f;
+            }
+            requestLayout();
+            invalidate();
+            return;
+        }
+        if (oldIndex == newIndex) {
+            return;
+        }
+        final float[] from = new float[childCount];
+        System.arraycopy(skyExpand, 0, from, 0, childCount);
+        final float[] to = new float[childCount];
+        to[newIndex] = 1f;
+        final ValueAnimator previous = skyTapAnimator;
+        skyTapAnimator = null;
+        if (previous != null) {
+            previous.cancel();
+        }
+        skyTapAnimating = true;
+        skyIgnorePagerSelection = false;
+        AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
+        final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(SKY_EXPAND_DURATION_MS);
+        animator.setInterpolator(new OvershootInterpolator(0.9f));
+        animator.addUpdateListener(animation -> {
+            final float t = (float) animation.getAnimatedValue();
+            for (int c = 0; c < skyExpand.length; c++) {
+                skyExpand[c] = from[c] + (to[c] - from[c]) * t;
+            }
+            requestLayout();
+            invalidate();
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (skyTapAnimator != animator) {
+                    return;
+                }
+                skyTapAnimator = null;
+                skyTapAnimating = false;
+                for (int c = 0; c < skyExpand.length; c++) {
+                    skyExpand[c] = to[c];
+                }
+                skyIgnorePagerSelection = true;
+                AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
+                AndroidUtilities.runOnUIThread(skyReleasePagerIgnore, 200);
+                requestLayout();
+                invalidate();
+            }
+        });
+        skyTapAnimator = animator;
+        animator.start();
+    }
+
+    /**
+     * Called by a tab the moment its selected state changes, so a tap expands the pill right away
+     * instead of waiting for a ViewPager scroll callback.
+     */
+    public void onSkyTabSelected(View tab, boolean selected) {
+        if (!MainTabsUiHelper.isSkyGramPillBar() || !selected) {
+            return;
+        }
+        final int index = indexOfChild(tab);
+        if (index < 0) {
+            return;
+        }
+        if (skyTapAnimating && index != skyActiveIndex) {
+            // ViewPager scroll noise while the tap animation runs: keep the tapped tab expanded.
+            return;
+        }
+        if (index != skyActiveIndex) {
+            // Before the first layout there is nothing to animate from.
+            startSkyExpandAnimation(index, skyVisibleMask != -1);
+        } else {
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    /** icon slot + 6dp gap + the full label + 14dp horizontal padding. */
+    private float skyExpandedWidth(int index) {
+        final View child = getChildAt(index);
+        float label = 0;
+        if (child instanceof MainTabsLayout.Tab) {
+            label = ((MainTabsLayout.Tab) child).measureTextWidth(13f);
+        }
+        return dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP) + dp(6) + label + dp(14);
+    }
+
+    private float[] computeSkyWidths(int childCount, int mask, int innerWidth) {
+        final float[] out = new float[childCount];
+        final float collapsed = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP);
+        float total = 0;
         for (int a = 0; a < childCount; a++) {
             if ((mask & (1 << a)) == 0) {
                 out[a] = 0;
-            } else if (a == selected) {
-                out[a] = selectedWidth * scale;
-            } else {
-                out[a] = otherWidth * scale;
+                continue;
+            }
+            final float progress = Math.max(0f, Math.min(1f, skyExpand[a]));
+            out[a] = lerp(collapsed, skyExpandedWidth(a), progress);
+            total += out[a];
+        }
+        if (total > innerWidth && total > 0) {
+            final float scale = innerWidth / total;
+            for (int a = 0; a < childCount; a++) {
+                out[a] *= scale;
             }
         }
         return out;
@@ -302,14 +417,10 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         final int tabHeight = height - getPaddingTop() - getPaddingBottom();
         final int innerWidth = Math.max(0, tabsWidth - getPaddingLeft() - getPaddingRight());
         final int childCount = getChildCount();
-        if (skyToWidths == null || skyToWidths.length < childCount) {
-            skyFromWidths = new float[childCount];
-            skyToWidths = new float[childCount];
-            skyVisibleMask = -1;
-            skyTargetSelected = -1;
-        }
-        int selected = -1;
+        ensureSkyExpand(childCount);
+
         int mask = 0;
+        int selected = -1;
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
             if (isViewVisible(child)) {
@@ -319,6 +430,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 }
             }
         }
+        if ((skyTapAnimating || skyIgnorePagerSelection) && skyActiveIndex >= 0 && skyActiveIndex < childCount
+                && (mask & (1 << skyActiveIndex)) != 0) {
+            // A tap animation is running: ignore intermediate ViewPager selections so the pill
+            // never collapses back to a narrow icon circle halfway through.
+            selected = skyActiveIndex;
+        }
         if (selected == -1) {
             for (int a = 0; a < childCount; a++) {
                 if (isViewVisible(getChildAt(a))) {
@@ -327,77 +444,50 @@ public class MainTabsLayout extends AnimatedLinearLayout {
                 }
             }
         }
-        // The final widths (icon + full label for the selected tab, icon-only for the rest) are
-        // resolved once here, before any animation starts. Subsequent layout passes with the same
-        // target are no-ops, so the pill can never jump or thicken after the animation completes.
-        if (mask != skyVisibleMask || selected != skyTargetSelected || innerWidth != skyLastInnerWidth) {
-            final boolean firstLayout = skyVisibleMask == -1;
-            final float progress = skyProgressClamped();
-            final float[] current = new float[childCount];
-            for (int a = 0; a < childCount; a++) {
-                current[a] = lerp(skyFromWidths[a], skyToWidths[a], progress);
-            }
-            final float[] target = computeSkyWidths(childCount, mask, selected, innerWidth);
-            if (firstLayout) {
-                System.arraycopy(target, 0, skyFromWidths, 0, childCount);
-                System.arraycopy(target, 0, skyToWidths, 0, childCount);
-                skyProgress = 1f;
-            } else {
-                System.arraycopy(current, 0, skyFromWidths, 0, childCount);
-                System.arraycopy(target, 0, skyToWidths, 0, childCount);
-                skyProgress = 0f;
-                startSkySpring();
-            }
-            skyVisibleMask = mask;
-            skyTargetSelected = selected;
-            skyLastInnerWidth = innerWidth;
+        if (selected != skyActiveIndex) {
+            startSkyExpandAnimation(selected, skyVisibleMask != -1);
         }
-        final float progress = skyProgressClamped();
+        final float[] widths = computeSkyWidths(childCount, mask, innerWidth);
+        int compactWidth = 0;
         for (int a = 0; a < childCount; a++) {
             final View child = getChildAt(a);
-            final int w = (mask & (1 << a)) == 0 ? 0 : Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], progress)));
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).setSkyExpandProgress(skyExpand[a]);
+            }
+            final int w = (mask & (1 << a)) == 0 ? 0 : Math.round(Math.max(0, widths[a]));
             child.measure(
                     MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
-        }
-        int compactWidth = 0;
-        for (int a = 0; a < childCount; a++) {
             if ((mask & (1 << a)) != 0) {
-                compactWidth += Math.round(Math.max(0, lerp(skyFromWidths[a], skyToWidths[a], progress)));
+                compactWidth += w;
             }
         }
         compactWidth = Math.min(innerWidth, compactWidth);
+        skyVisibleMask = mask;
         setMeasuredDimension(compactWidth + getPaddingLeft() + getPaddingRight(), height);
         calculateTotalSizesAfterMeasure();
-    }
-
-    /** Progress is never allowed past 1, so the selected pill never overshoots its target width. */
-    private float skyProgressClamped() {
-        return Math.max(0f, Math.min(1f, skyProgress));
-    }
-
-    private void startSkySpring() {
-        if (skySpring != null) {
-            skySpring.cancel();
-        }
-        skySpring = new SpringAnimation(this, SKY_PROGRESS);
-        skySpring.setSpring(new SpringForce(1f)
-                .setStiffness(SpringForce.STIFFNESS_MEDIUM)
-                .setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY));
-        skySpring.setStartValue(0f);
-        skySpring.start();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (skySpring != null) {
-            skySpring.cancel();
-            skySpring = null;
+        final ValueAnimator animator = skyTapAnimator;
+        skyTapAnimator = null;
+        if (animator != null) {
+            animator.cancel();
         }
+        skyTapAnimating = false;
+        skyIgnorePagerSelection = false;
+        AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
     }
 
     private View findSkySelectedTab() {
+        if (skyTapAnimating && skyActiveIndex >= 0 && skyActiveIndex < getChildCount()) {
+            final View target = getChildAt(skyActiveIndex);
+            if (target != null && target.getVisibility() == View.VISIBLE) {
+                return target;
+            }
+        }
         for (int a = 0; a < getChildCount(); a++) {
             final View child = getChildAt(a);
             if (child.getVisibility() == View.VISIBLE && child instanceof GlassTabView && ((GlassTabView) child).isTabSelected()) {
@@ -532,8 +622,11 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             }
         }
         if (skyBar) {
-            // Measured widths are resolved in onMeasure: the newly selected tab expands with a
-            // single retargetable spring while the remaining tabs compress to icon-only slots.
+            // A swipe ends here: run the same single expand animation a tap uses.
+            final int index = tab == null ? -1 : indexOfChild(tab);
+            if (index >= 0) {
+                startSkyExpandAnimation(index, animated);
+            }
             requestLayout();
             invalidate();
         }
