@@ -5,13 +5,28 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Symmetric plump cloud, centered at (54,54) and inside the 62dp safe circle. -->
+    <!-- Soft puffy white cloud, centered at (54,54), kept inside the 66dp safe zone. -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M37,72.8 C30.7,72.8 25.6,67.7 25.6,61.4 C25.6,54.9 30.8,49.8 37.2,49.9 C39,40.9 46,35.2 54,35.2 C62,35.2 69,40.9 70.8,49.9 C77.2,49.8 82.4,54.9 82.4,61.4 C82.4,67.7 77.3,72.8 71,72.8 Z" />
+        android:fillColor="#D9FFFFFF"
+        android:pathData="M34.0,72.0
+            C29.0,72.0 25.0,68.2 25.0,63.5
+            C25.0,59.2 27.9,55.8 31.8,54.9
+            C32.1,48.6 36.7,44.4 42.2,44.4
+            C46.3,44.4 49.9,46.6 51.9,50.1
+            C54.3,43.2 59.1,38.9 64.3,38.9
+            C70.4,38.9 75.1,43.9 75.7,50.4
+            C80.9,50.7 85.0,55.1 85.0,60.5
+            C85.0,66.3 80.4,71.0 74.6,71.0
+            Z" />
 
-    <!-- Centered Telegram paper plane. -->
+    <!-- Large rounded SkyGram paper plane pointing down, centered at (54,54). -->
     <path
-        android:fillColor="#FF0B67A3"
-        android:pathData="M42,46 L66,54 L42,62 L45.5,55 L57,54 L45.5,53 Z" />
+        android:fillColor="#FF49A8F8"
+        android:pathData="M69.5,47.0
+            C72.0,42.5 77.3,43.5 76.5,48.7
+            L61.2,78.8
+            C59.3,82.9 53.3,83.2 50.5,79.3
+            L31.5,57.7
+            C28.9,54.5 30.8,50.9 34.6,50.1
+            Z" />
 </vector>
