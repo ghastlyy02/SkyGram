@@ -326,7 +326,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             // pushes the label aside.
             final float cx;
             if (skyPill) {
-                cx = Math.round((float) (skyIconLeft(viewWidth) + skyIconSize - dp(2)));
+                cx = (int) Math.round((double) (skyIconLeft(viewWidth) + skyIconSize - dp(2)));
             } else {
                 cx = viewWidth / 2f + dpf2(11);
             }
