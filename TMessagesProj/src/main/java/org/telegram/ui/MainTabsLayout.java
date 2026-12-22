@@ -11,13 +11,19 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.Interpolator;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import androidx.annotation.NonNull;
@@ -31,7 +37,6 @@ import androidx.dynamicanimation.animation.SpringForce;
 import android.util.Log;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.MessagesController;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
@@ -41,8 +46,6 @@ import org.telegram.ui.Components.AnimatedLinearLayout;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.glass.GlassTabView;
 
-import java.lang.ref.WeakReference;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -249,6 +252,13 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     // ---- SkyGram Dynamic Expanding Pill ------------------------------------
 
+    private static final float SKY_SPRING_DAMPING = 0.78f;
+    private static final float SKY_SPRING_STIFFNESS = 520f;
+    private static final float SKY_SPRING_DURATION_SEC = 0.28f;
+    private static final long SKY_EXPAND_DURATION_MS = 280L;
+    private static final long SKY_PRESS_DOWN_MS = 90L;
+    private static final float SKY_PRESS_SCALE = 0.94f;
+
     /** Per-tab expand progress: 1 = icon + full label, 0 = icon only. */
     private float[] skyExpand;
     /** Cached expanded widths (icon + gap + full label + paddings); text is never re-measured per frame. */
@@ -260,20 +270,18 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     private ValueAnimator skyTapAnimator;
     private final Paint skyPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint skyCapsulePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint skyStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    public static final String SKY_BOTTOM_BAR_TRANSLUCENT_PREF = "skyBottomBarTranslucent";
-    private static final int SKY_CAPSULE_HEIGHT_DP = 58;
-    private static final int SKY_CAPSULE_RADIUS_DP = 29;
-    private static final int SKY_PILL_HEIGHT_DP = 46;
+    private static final int SKY_CAPSULE_HEIGHT_DP = 60;
+    private static final int SKY_CAPSULE_RADIUS_DP = 30;
+    private static final int SKY_PILL_HEIGHT_DP = 48;
     private static final int SKY_CAPSULE_PADDING_DP = 6;
     private static final int SKY_SEARCH_SIZE_DP = 56;
     private static final int SKY_SEARCH_RADIUS_DP = 20;
     private static final int SKY_SEARCH_GAP_DP = 10;
-    private static final float SKY_TRANSLUCENT_ALPHA = 0.72f;
 
-    private static final ArrayList<WeakReference<MainTabsLayout>> skyBars = new ArrayList<>();
     private View skySearchSibling;
+    private boolean skySearchTouchInstalled;
+    private ValueAnimator skySearchPressAnimator;
 
     /** Short grace window after a tap so a still-settling ViewPager cannot collapse the pill. */
     private final Runnable skyReleasePagerIgnore = () -> {
@@ -285,82 +293,77 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         invalidate();
     };
 
-    private static final long SKY_EXPAND_DURATION_MS = 200L;
-
-    // ---- Bottom bar translucency preference ---------------------------------
-
-    public static boolean isBottomBarTranslucent() {
-        return MessagesController.getGlobalMainSettings().getBoolean(SKY_BOTTOM_BAR_TRANSLUCENT_PREF, true);
-    }
-
-    /** Saves the flag and re-themes every live bar immediately, no app restart needed. */
-    public static void setBottomBarTranslucent(boolean translucent) {
-        MessagesController.getGlobalMainSettings().edit()
-                .putBoolean(SKY_BOTTOM_BAR_TRANSLUCENT_PREF, translucent).apply();
-        for (int a = skyBars.size() - 1; a >= 0; a--) {
-            final MainTabsLayout bar = skyBars.get(a).get();
-            if (bar == null) {
-                skyBars.remove(a);
-            } else {
-                bar.applySkyChrome();
-            }
-        }
-    }
-
     private static boolean skyIsLightTheme() {
         return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) > 0.5f;
     }
 
-    private static int skyCapsuleColor(boolean light, boolean translucent) {
-        final int base = light ? 0xFFE7F2FC : 0xFF162230;
-        return translucent ? ColorUtils.setAlphaComponent(base, Math.round(255 * SKY_TRANSLUCENT_ALPHA)) : base;
-    }
-
-    private static int skySearchColor(boolean light, boolean translucent) {
-        final int base = translucent
-                ? (light ? 0xFFE7F2FC : 0xFF162230)
-                : (light ? 0xFFD8EBFC : 0xFF1D354F);
-        return translucent ? ColorUtils.setAlphaComponent(base, Math.round(255 * SKY_TRANSLUCENT_ALPHA)) : base;
+    // Google Pixel Material 3 Expressive tonal palette, opaque by design.
+    private static int skyCapsuleColor(boolean light) {
+        return light ? 0xFFE8F2FC : 0xFF172331;
     }
 
     private static int skyPillColor(boolean light) {
-        return light ? 0xFFCBE6FF : 0xFF233C56;
+        return light ? 0xFFC8E4FF : 0xFF22405F;
     }
 
-    private static int skyStrokeColor(boolean light) {
-        return ColorUtils.setAlphaComponent(light ? 0xFF0D151E : 0xFFFFFFFF, Math.round(255 * 0.16f));
+    private static int skySearchColor(boolean light) {
+        return light ? 0xFFD3EAFF : 0xFF1F3B58;
+    }
+
+    private static int skySearchIconColor(boolean light) {
+        return light ? 0xFF0B67A3 : 0xFFA8D6FF;
+    }
+
+    private static void skyApplySearchIconTint(View view, int color) {
+        if (view instanceof ImageView) {
+            ((ImageView) view).setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            view.invalidate();
+        } else if (view instanceof ViewGroup) {
+            final ViewGroup group = (ViewGroup) view;
+            for (int a = 0; a < group.getChildCount(); a++) {
+                skyApplySearchIconTint(group.getChildAt(a), color);
+            }
+        }
     }
 
     /**
-     * Applies capsule elevation/outline and restyles the round search button that lives next to
-     * the capsule in the same row, so both always share one visual language.
+     * Applies the opaque Pixel capsule elevation/outline and restyles the search button that
+     * lives next to the capsule in the same row, so both share one visual language.
      */
     private void applySkyChrome() {
         if (!MainTabsUiHelper.isSkyGramPillBar()) {
             return;
         }
         final boolean light = skyIsLightTheme();
-        final boolean translucent = isBottomBarTranslucent();
-        skyCapsulePaint.setColor(skyCapsuleColor(light, translucent));
-        skyStrokePaint.setStyle(Paint.Style.STROKE);
-        skyStrokePaint.setStrokeWidth(dp(1));
-        skyStrokePaint.setColor(skyStrokeColor(light));
+        skyCapsulePaint.setColor(skyCapsuleColor(light));
         skyPillPaint.setColor(skyPillColor(light));
 
-        setElevation(dp(6));
+        // No old glass/background plate behind the floating capsule.
+        setBackground(null);
+        setElevation(dp(4));
         setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                final int contentHeight = view.getHeight() - view.getPaddingTop() - view.getPaddingBottom();
-                final int top = view.getPaddingTop() + Math.max(0, (contentHeight - dp(SKY_CAPSULE_HEIGHT_DP)) / 2);
-                outline.setRoundRect(0, top, view.getWidth(), top + dp(SKY_CAPSULE_HEIGHT_DP), dp(SKY_CAPSULE_RADIUS_DP));
+                final int capsuleHeight = dp(SKY_CAPSULE_HEIGHT_DP);
+                final int top = Math.max(0, (view.getHeight() - capsuleHeight) / 2);
+                outline.setRoundRect(0, top, view.getWidth(), top + capsuleHeight, dp(SKY_CAPSULE_RADIUS_DP));
             }
         });
         setClipToOutline(false);
         if (getParent() instanceof ViewGroup) {
             final ViewGroup parent = (ViewGroup) getParent();
+            parent.setBackground(null);
             parent.setClipChildren(false);
             parent.setClipToPadding(false);
+            if (parent.getParent() instanceof ViewGroup) {
+                final ViewGroup row = (ViewGroup) parent.getParent();
+                row.setBackground(null);
+                if (row instanceof LinearLayout) {
+                    ((LinearLayout) row).setGravity(Gravity.CENTER_VERTICAL);
+                }
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
+            }
         }
 
         // The search button is a sibling in the same row (capsule + search). Restyle it here so
@@ -380,26 +383,113 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         }
         if (skySearchSibling != null) {
             final ViewGroup.LayoutParams raw = skySearchSibling.getLayoutParams();
+            final int size = dp(SKY_SEARCH_SIZE_DP);
+            final int gap = dp(SKY_SEARCH_GAP_DP);
             if (raw instanceof ViewGroup.MarginLayoutParams) {
                 final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) raw;
-                final int size = dp(SKY_SEARCH_SIZE_DP);
-                if (lp.width != size || lp.height != size || lp.leftMargin != dp(SKY_SEARCH_GAP_DP)) {
+                boolean changed = false;
+                if (lp.width != size || lp.height != size || lp.leftMargin != gap) {
                     lp.width = size;
                     lp.height = size;
-                    lp.leftMargin = dp(SKY_SEARCH_GAP_DP);
+                    lp.leftMargin = gap;
+                    changed = true;
+                }
+                if (raw instanceof LinearLayout.LayoutParams) {
+                    final LinearLayout.LayoutParams llp = (LinearLayout.LayoutParams) raw;
+                    if (llp.gravity != Gravity.CENTER_VERTICAL) {
+                        llp.gravity = Gravity.CENTER_VERTICAL;
+                        changed = true;
+                    }
+                }
+                if (changed) {
                     skySearchSibling.setLayoutParams(lp);
                 }
             }
             final GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dp(SKY_SEARCH_RADIUS_DP));
-            bg.setColor(skySearchColor(light, translucent));
-            bg.setStroke(Math.max(1, dp(1)), skyStrokeColor(light));
+            bg.setColor(skySearchColor(light));
             skySearchSibling.setBackground(bg);
             skySearchSibling.setClipToOutline(true);
+            skySearchSibling.setTranslationX(0f);
+            skyApplySearchIconTint(skySearchSibling, skySearchIconColor(light));
+            if (!skySearchTouchInstalled) {
+                skySearchTouchInstalled = true;
+                skySearchSibling.setOnTouchListener((v, event) -> {
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            animateSkySearchPress(v, true);
+                            break;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            animateSkySearchPress(v, false);
+                            break;
+                    }
+                    return false;
+                });
+            }
             skySearchSibling.invalidate();
         }
         invalidate();
+    }
+
+    private void animateSkySearchPress(View view, boolean pressed) {
+        if (view == null) {
+            return;
+        }
+        final ValueAnimator previous = skySearchPressAnimator;
+        skySearchPressAnimator = null;
+        if (previous != null) {
+            previous.cancel();
+        }
+        final float from = view.getScaleX();
+        final float to = pressed ? SKY_PRESS_SCALE : 1f;
+        if (from == to) {
+            return;
+        }
+        final ValueAnimator animator = ValueAnimator.ofFloat(from, to);
+        animator.setDuration(pressed ? SKY_PRESS_DOWN_MS : SKY_EXPAND_DURATION_MS);
+        animator.setInterpolator(pressed ? new FastOutSlowInInterpolator() : new SkySpringInterpolator());
+        animator.addUpdateListener(animation -> {
+            final float scale = (float) animation.getAnimatedValue();
+            view.setScaleX(scale);
+            view.setScaleY(scale);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (skySearchPressAnimator == animation) {
+                    skySearchPressAnimator = null;
+                }
+            }
+        });
+        skySearchPressAnimator = animator;
+        animator.start();
+    }
+
+    /** Soft Material 3 Expressive spring curve (damping 0.78, stiffness 520, 280ms). */
+    private static final class SkySpringInterpolator implements Interpolator {
+        private static final float DECAY = SKY_SPRING_DAMPING * (float) Math.sqrt(SKY_SPRING_STIFFNESS);
+        private static final float OMEGA_D = (float) Math.sqrt(SKY_SPRING_STIFFNESS)
+                * (float) Math.sqrt(Math.max(0.0001f, 1f - SKY_SPRING_DAMPING * SKY_SPRING_DAMPING));
+        private static final float END_CURVE = curve(SKY_SPRING_DURATION_SEC);
+
+        private static float curve(float seconds) {
+            final float env = (float) Math.exp(-DECAY * seconds);
+            return 1f - env * (float) (Math.cos(OMEGA_D * seconds)
+                    + (DECAY / OMEGA_D) * Math.sin(OMEGA_D * seconds));
+        }
+
+        @Override
+        public float getInterpolation(float input) {
+            if (input <= 0f) {
+                return 0f;
+            }
+            if (input >= 1f) {
+                return 1f;
+            }
+            return curve(input * SKY_SPRING_DURATION_SEC) / END_CURVE;
+        }
     }
 
     private void ensureSkyExpand(int childCount) {
@@ -460,13 +550,17 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
         final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(SKY_EXPAND_DURATION_MS);
-        animator.setInterpolator(new FastOutSlowInInterpolator());
+        animator.setInterpolator(new SkySpringInterpolator());
         animator.addUpdateListener(animation -> {
             final float t = (float) animation.getAnimatedValue();
             for (int c = 0; c < skyExpand.length; c++) {
                 skyExpand[c] = from[c] + (to[c] - from[c]) * t;
             }
+            // Widths and the search button position update together in this single frame pass.
             requestLayout();
+            if (skySearchSibling != null) {
+                skySearchSibling.setTranslationX(0f);
+            }
             invalidate();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -532,7 +626,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             if (child instanceof MainTabsLayout.Tab) {
                 label = ((MainTabsLayout.Tab) child).measureTextWidth(13f);
             }
-            skyExpandedWidths[index] = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP) + dp(6) + label + dp(14);
+            skyExpandedWidths[index] = dp(SKY_PILL_HEIGHT_DP) + dp(6) + label + dp(14);
         }
         return skyExpandedWidths[index];
     }
@@ -550,7 +644,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     private float[] computeSkyWidths(int childCount, int mask, int innerWidth) {
         final float[] out = new float[childCount];
-        final float collapsed = dp(MainTabsUiHelper.SKY_BAR_ICON_SLOT_DP);
+        final float collapsed = dp(SKY_PILL_HEIGHT_DP);
         float total = 0;
         for (int a = 0; a < childCount; a++) {
             if ((mask & (1 << a)) == 0) {
@@ -635,12 +729,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         if (!MainTabsUiHelper.isSkyGramPillBar()) {
             return;
         }
-        // 6dp inner padding around the capsule; the view is measured 12dp wider to compensate.
+        // Strict 6dp inner padding on all four sides of the capsule.
         final int side = dp(SKY_CAPSULE_PADDING_DP);
-        if (getPaddingLeft() != side || getPaddingRight() != side) {
-            super.setPadding(side, getPaddingTop(), side, getPaddingBottom());
+        if (getPaddingLeft() != side || getPaddingTop() != side
+                || getPaddingRight() != side || getPaddingBottom() != side) {
+            super.setPadding(side, side, side, side);
         }
-        skyBars.add(new WeakReference<>(this));
         applySkyChrome();
     }
 
@@ -652,15 +746,14 @@ public class MainTabsLayout extends AnimatedLinearLayout {
         if (animator != null) {
             animator.cancel();
         }
+        final ValueAnimator pressAnimator = skySearchPressAnimator;
+        skySearchPressAnimator = null;
+        if (pressAnimator != null) {
+            pressAnimator.cancel();
+        }
         skyTapAnimating = false;
         skyIgnorePagerSelection = false;
         AndroidUtilities.cancelRunOnUIThread(skyReleasePagerIgnore);
-        for (int a = skyBars.size() - 1; a >= 0; a--) {
-            final MainTabsLayout bar = skyBars.get(a).get();
-            if (bar == null || bar == this) {
-                skyBars.remove(a);
-            }
-        }
     }
 
     private View findSkySelectedTab() {
@@ -865,26 +958,16 @@ public class MainTabsLayout extends AnimatedLinearLayout {
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (MainTabsUiHelper.isSkyGramPillBar()) {
             final boolean light = skyIsLightTheme();
-            final boolean translucent = isBottomBarTranslucent();
-            final float contentTop = getPaddingTop();
-            final float contentHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-            final float capsuleTop = contentTop + Math.max(0, (contentHeight - dp(SKY_CAPSULE_HEIGHT_DP)) / 2f);
-            final float capsuleBottom = capsuleTop + dp(SKY_CAPSULE_HEIGHT_DP);
+            final float capsuleHeight = dp(SKY_CAPSULE_HEIGHT_DP);
+            final float capsuleTop = Math.max(0f, (getHeight() - capsuleHeight) / 2f);
+            final float capsuleBottom = capsuleTop + capsuleHeight;
             final float capsuleRadius = dp(SKY_CAPSULE_RADIUS_DP);
-            skyCapsulePaint.setColor(skyCapsuleColor(light, translucent));
+            skyCapsulePaint.setColor(skyCapsuleColor(light));
             canvas.drawRoundRect(0, capsuleTop, getWidth(), capsuleBottom, capsuleRadius, capsuleRadius, skyCapsulePaint);
-            if (translucent) {
-                skyStrokePaint.setStyle(Paint.Style.STROKE);
-                skyStrokePaint.setStrokeWidth(Math.max(1, dp(1)));
-                skyStrokePaint.setColor(skyStrokeColor(light));
-                final float half = Math.max(1, dp(1)) / 2f;
-                canvas.drawRoundRect(half, capsuleTop + half, getWidth() - half, capsuleBottom - half,
-                        capsuleRadius - half, capsuleRadius - half, skyStrokePaint);
-            }
             final View selected = findSkySelectedTab();
             if (selected != null && selected.getWidth() > 0) {
                 final float pillHeight = dp(SKY_PILL_HEIGHT_DP);
-                final float top = contentTop + Math.max(0, (contentHeight - pillHeight) / 2f);
+                final float top = Math.max(0f, (getHeight() - pillHeight) / 2f);
                 final float bottom = top + pillHeight;
                 final float left = selected.getLeft();
                 final float right = selected.getRight();

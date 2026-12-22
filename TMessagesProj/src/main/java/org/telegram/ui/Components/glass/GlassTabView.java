@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -16,7 +17,9 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.Interpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -28,6 +31,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
@@ -208,11 +212,21 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     /** Expand progress driven by MainTabsLayout: 0 = icon only, 1 = icon + full label. */
     private float skyExpandProgress;
 
+    private static final float SKY_SPRING_DAMPING = 0.78f;
+    private static final float SKY_SPRING_STIFFNESS = 520f;
+    private static final float SKY_SPRING_DURATION_SEC = 0.28f;
+    private static final long SKY_EXPAND_DURATION_MS = 280L;
+    private static final long SKY_PRESS_DOWN_MS = 90L;
+    private static final float SKY_PRESS_SCALE = 0.94f;
+
+    private ValueAnimator skyPressAnimator;
+    private boolean skyLastLight;
+
     private static boolean skyIsLightTheme() {
         return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) > 0.5f;
     }
 
-    /** Same icon position the layout uses, so the counter badge can sit on the icon corner. */
+    /** Same icon position the layout uses, so the icon and label stay centered together. */
     private int skyIconLeft(int w) {
         final int iconSize = dp(24);
         final int labelWidth = (int) Math.ceil(measureTextWidth(13f));
@@ -221,6 +235,80 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final int collapsedIconLeft = (w - iconSize) / 2;
         final int expandedIconLeft = Math.max(dp(4), (w - groupWidth) / 2);
         return Math.round(lerp(collapsedIconLeft, expandedIconLeft, progress));
+    }
+
+    private void animateSkyPress(boolean pressed) {
+        if (!skyPill) {
+            return;
+        }
+        final ValueAnimator previous = skyPressAnimator;
+        skyPressAnimator = null;
+        if (previous != null) {
+            previous.cancel();
+        }
+        final float from = getScaleX();
+        final float to = pressed ? SKY_PRESS_SCALE : 1f;
+        if (from == to) {
+            return;
+        }
+        final ValueAnimator animator = ValueAnimator.ofFloat(from, to);
+        animator.setDuration(pressed ? SKY_PRESS_DOWN_MS : SKY_EXPAND_DURATION_MS);
+        animator.setInterpolator(pressed ? new FastOutSlowInInterpolator() : new SkySpringInterpolator());
+        animator.addUpdateListener(animation -> {
+            final float scale = (float) animation.getAnimatedValue();
+            setScaleX(scale);
+            setScaleY(scale);
+        });
+        skyPressAnimator = animator;
+        animator.start();
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (skyPill) {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                animateSkyPress(true);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                animateSkyPress(false);
+            }
+        }
+        return super.onTouchEvent(event);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        final ValueAnimator animator = skyPressAnimator;
+        skyPressAnimator = null;
+        if (animator != null) {
+            animator.cancel();
+        }
+    }
+
+    /** Soft Material 3 Expressive spring curve (damping 0.78, stiffness 520, 280ms). */
+    private static final class SkySpringInterpolator implements Interpolator {
+        private static final float DECAY = SKY_SPRING_DAMPING * (float) Math.sqrt(SKY_SPRING_STIFFNESS);
+        private static final float OMEGA_D = (float) Math.sqrt(SKY_SPRING_STIFFNESS)
+                * (float) Math.sqrt(Math.max(0.0001f, 1f - SKY_SPRING_DAMPING * SKY_SPRING_DAMPING));
+        private static final float END_CURVE = curve(SKY_SPRING_DURATION_SEC);
+
+        private static float curve(float seconds) {
+            final float env = (float) Math.exp(-DECAY * seconds);
+            return 1f - env * (float) (Math.cos(OMEGA_D * seconds)
+                    + (DECAY / OMEGA_D) * Math.sin(OMEGA_D * seconds));
+        }
+
+        @Override
+        public float getInterpolation(float input) {
+            if (input <= 0f) {
+                return 0f;
+            }
+            if (input >= 1f) {
+                return 1f;
+            }
+            return curve(input * SKY_SPRING_DURATION_SEC) / END_CURVE;
+        }
     }
 
     @Override
@@ -250,9 +338,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             return;
         }
         final float progress = MathUtils.clamp(skyExpandProgress, 0f, 1f);
-        // The label only fades in once the pill is a quarter open, so a half-clipped "Ч." is
-        // never visible; by the time it is opaque the full word fits.
-        final float alpha = MathUtils.clamp((progress - 0.25f) / 0.75f, 0f, 1f);
+        // The full label fades in only once the pill has opened enough, so a clipped "Ч." never
+        // appears; text width is precomputed and there is no ellipsize.
+        final float alpha = Math.max(0f, Math.min(1f, (progress - 0.15f) / 0.85f));
         textView.setAlpha(alpha);
         textView.setTranslationX((1f - progress) * dp(6));
         final int visibility = alpha > 0.01f ? VISIBLE : INVISIBLE;
@@ -282,6 +370,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (skyPill) {
+            // SkyGram Pixel bar: never draw the old selector or the unread counter badge over the
+            // tab icon; only the icon and the expanding label are drawn.
+            super.dispatchDraw(canvas);
+            return;
+        }
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         final float indicatorFactor = useMainTabSelectedIndicator ? indicatorSizeProgress : selectedFactor;
@@ -475,8 +569,19 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private void applyColors() {
         final float factor = useMainTabSelectedIndicator ? colorProgress : isSelectedAnimator.getFloatValue();
-        final int color = ColorUtils.blendARGB(colorDefault, colorSelected, factor);
-        final int colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, factor);
+        final int color;
+        final int colorText;
+        if (skyPill) {
+            final boolean light = skyIsLightTheme();
+            skyLastLight = light;
+            final int inactive = light ? 0xFF486076 : 0xFF8DA4BA;
+            final int active = light ? 0xFF063B61 : 0xFFD2E9FF;
+            color = ColorUtils.blendARGB(inactive, active, factor);
+            colorText = active;
+        } else {
+            color = ColorUtils.blendARGB(colorDefault, colorSelected, factor);
+            colorText = ColorUtils.blendARGB(colorDefault, colorSelectedText, factor);
+        }
 
         final PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
         if (backupImageView != null && needUpdateBackupViewColor) {
@@ -490,13 +595,19 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         imageView.setColorFilter(filter);
         textView.setTextColor(colorText);
-        counter.setTextColor(skyPill
-                ? (skyIsLightTheme() ? 0xFFFFFFFF : 0xFF0D151E)
-                : Theme.getColor(Theme.key_glass_targetMainTabs));
+        counter.setTextColor(Theme.getColor(Theme.key_glass_targetMainTabs));
     }
 
     @Override
     public void updateColors() {
+        if (skyPill) {
+            final boolean light = skyIsLightTheme();
+            if (skyLastLight != light) {
+                applyColors();
+                invalidate();
+            }
+            return;
+        }
         // every theme frame: applyColors allocates a color filter, so only when a color changed
         if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
             colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
@@ -730,6 +841,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             textView.setEllipsize(null);
             defaultTextPaint.setTextSize(dp(13));
             textView.setVisibility(INVISIBLE);
+            applyColors();
             return;
         }
         if (ExteraConfig.getHideNavigationBarLabels()) {
