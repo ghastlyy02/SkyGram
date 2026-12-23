@@ -190,10 +190,33 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private Paint topicCounterPaint;
     private Paint counterPaintOutline;
     private Paint skyCardPaint;
-    private Paint skyStrokePaint;
+    private Paint skyBadgePaint;
     private Paint skyTextPaint;
+    private final Path skyCardPath = new Path();
+    private final float[] skyCardRadii = new float[8];
     private final RectF skyCardRect = new RectF();
     private boolean skyArchiveRow;
+
+    private static final int SKY_LIGHT_LIST_BG = 0xFFEBF4FD;
+    private static final int SKY_LIGHT_CARD = 0xFFFFFFFF;
+    private static final int SKY_LIGHT_TIME_PILL = 0xFFE4F0FC;
+    private static final int SKY_LIGHT_TIME_TEXT = 0xFF3F5D78;
+    private static final int SKY_LIGHT_UNREAD_PILL = 0xFF0B67A3;
+    private static final int SKY_LIGHT_UNREAD_TEXT = 0xFFFFFFFF;
+    private static final int SKY_LIGHT_MUTED_PILL = 0xFFD5E4F2;
+    private static final int SKY_LIGHT_MUTED_TEXT = 0xFF4C657D;
+    private static final int SKY_DARK_LIST_BG = 0xFF0D151E;
+    private static final int SKY_DARK_CARD = 0xFF162230;
+    private static final int SKY_DARK_TIME_PILL = 0xFF1E2E40;
+    private static final int SKY_DARK_TIME_TEXT = 0xFF8FA7BE;
+    private static final int SKY_DARK_UNREAD_PILL = 0xFF8CCBFF;
+    private static final int SKY_DARK_UNREAD_TEXT = 0xFF082740;
+    private static final int SKY_DARK_MUTED_PILL = 0xFF223447;
+    private static final int SKY_DARK_MUTED_TEXT = 0xFF8FA7BE;
+    private static final int SKY_HEADER_LIGHT_BG = 0xFFD4E8FC;
+    private static final int SKY_HEADER_LIGHT_ICON = 0xFF0B4F82;
+    private static final int SKY_HEADER_DARK_BG = 0xFF1B3B5A;
+    private static final int SKY_HEADER_DARK_ICON = 0xFFCBE6FF;
     public float chekBoxPaddingTop = 42;
     private boolean needEmoji;
     private boolean hasNameInMessage;
@@ -1181,6 +1204,70 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public boolean getIsPinned() {
         return drawPin || drawPinForced;
+    }
+
+    public boolean isSkyGroupFirst() {
+        return (getSkyGroupFlags() & 1) != 0;
+    }
+
+    public boolean isSkyGroupLast() {
+        return (getSkyGroupFlags() & 2) != 0;
+    }
+
+    private int getSkyGroupFlags() {
+        if (currentDialogFolderId != 0 || currentDialogId == 0 || parentFragment == null) {
+            return 3;
+        }
+        final ArrayList<TLRPC.Dialog> dialogs = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, false);
+        if (dialogs == null || dialogs.isEmpty()) {
+            return 3;
+        }
+        int index = -1;
+        for (int i = 0, n = dialogs.size(); i < n; i++) {
+            final TLRPC.Dialog dialog = dialogs.get(i);
+            if (dialog != null && !(dialog instanceof TLRPC.TL_dialogFolder) && dialog.id == currentDialogId) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return 3;
+        }
+        final boolean pinned = isSkyPinnedDialog(dialogs.get(index));
+        boolean first = true;
+        boolean last = true;
+        for (int i = index - 1; i >= 0; i--) {
+            final TLRPC.Dialog prev = dialogs.get(i);
+            if (prev == null) {
+                continue;
+            }
+            if (!(prev instanceof TLRPC.TL_dialogFolder)) {
+                first = isSkyPinnedDialog(prev) != pinned;
+            }
+            break;
+        }
+        for (int i = index + 1, n = dialogs.size(); i < n; i++) {
+            final TLRPC.Dialog next = dialogs.get(i);
+            if (next == null) {
+                continue;
+            }
+            if (!(next instanceof TLRPC.TL_dialogFolder)) {
+                last = isSkyPinnedDialog(next) != pinned;
+            }
+            break;
+        }
+        return (first ? 1 : 0) | (last ? 2 : 0);
+    }
+
+    private boolean isSkyPinnedDialog(TLRPC.Dialog dialog) {
+        if (dialog == null) {
+            return false;
+        }
+        if (dialogsType == 7 || dialogsType == 8) {
+            MessagesController.DialogFilter filter = MessagesController.getInstance(currentAccount).selectedDialogFilter[dialogsType == 8 ? 1 : 0];
+            return filter != null && filter.pinnedDialogs.indexOfKey(dialog.id) >= 0;
+        }
+        return dialog.pinned;
     }
 
     public void setPinForced(boolean value) {
@@ -4078,70 +4165,119 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private GradientDrawable archiveFadeGradientDrawable;
     private int archiveFadeGradientDrawableColor;
 
+    private void ensureSkyPaints() {
+        if (skyCardPaint == null) {
+            skyCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skyCardPaint.setStyle(Paint.Style.FILL);
+            skyTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            skyTextPaint.setTextAlign(Paint.Align.CENTER);
+            skyTextPaint.setTypeface(AndroidUtilities.bold());
+            skyTextPaint.setTextSize(dp(13));
+        }
+    }
+
+    private boolean skyIsDark() {
+        return Theme.isCurrentThemeDark();
+    }
+
+    private int skyListBackgroundColor() {
+        return skyIsDark() ? SKY_DARK_LIST_BG : SKY_LIGHT_LIST_BG;
+    }
+
+    private int skyCardColor() {
+        return skyIsDark() ? SKY_DARK_CARD : SKY_LIGHT_CARD;
+    }
+
+    private int skyTimePillColor() {
+        return skyIsDark() ? SKY_DARK_TIME_PILL : SKY_LIGHT_TIME_PILL;
+    }
+
+    private int skyTimeTextColor() {
+        return skyIsDark() ? SKY_DARK_TIME_TEXT : SKY_LIGHT_TIME_TEXT;
+    }
+
+    private int skyUnreadBackgroundColor() {
+        return skyIsDark() ? SKY_DARK_UNREAD_PILL : SKY_LIGHT_UNREAD_PILL;
+    }
+
+    private int skyUnreadTextColor() {
+        return skyIsDark() ? SKY_DARK_UNREAD_TEXT : SKY_LIGHT_UNREAD_TEXT;
+    }
+
+    private int skyMutedBackgroundColor() {
+        return skyIsDark() ? SKY_DARK_MUTED_PILL : SKY_LIGHT_MUTED_PILL;
+    }
+
+    private int skyMutedTextColor() {
+        return skyIsDark() ? SKY_DARK_MUTED_TEXT : SKY_LIGHT_MUTED_TEXT;
+    }
+
+    private int skyHeaderBackgroundColor() {
+        return skyIsDark() ? SKY_HEADER_DARK_BG : SKY_HEADER_LIGHT_BG;
+    }
+
+    private int skyHeaderIconColor() {
+        return skyIsDark() ? SKY_HEADER_DARK_ICON : SKY_HEADER_LIGHT_ICON;
+    }
+
+    private void fillSkyCardRadii(int flags, float[] radii) {
+        final float large = dp(22);
+        final float small = dp(8);
+        final float top = (flags & 1) != 0 ? large : small;
+        final float bottom = (flags & 2) != 0 ? large : small;
+        radii[0] = top;
+        radii[1] = top;
+        radii[2] = top;
+        radii[3] = top;
+        radii[4] = bottom;
+        radii[5] = bottom;
+        radii[6] = bottom;
+        radii[7] = bottom;
+    }
+
     @SuppressLint("DrawAllocation")
     private void drawSkyRowBackground(Canvas canvas) {
         final float w = getMeasuredWidth();
         final float h = getMeasuredHeight();
         if (w <= 0 || h <= 0) return;
-        if (skyCardPaint == null) {
-            skyCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            skyStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            skyStrokePaint.setStyle(Paint.Style.STROKE);
-            skyStrokePaint.setStrokeWidth(Math.max(1f, dp(1)));
-            skyTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            skyTextPaint.setTextAlign(Paint.Align.CENTER);
-            skyTextPaint.setTypeface(AndroidUtilities.bold());
-            skyTextPaint.setTextSize(dp(12));
-        }
+        ensureSkyPaints();
         final boolean archive = currentDialogFolderId != 0;
         skyArchiveRow = archive;
         final float right = archive ? w - dp(52) : w;
-        final boolean dark = Theme.isCurrentThemeDark();
-        skyCardRect.set(0, 0, right, h);
-        if (!dark) {
-            skyCardPaint.setColor(SkyPalette.getCardShadow());
-            canvas.drawRoundRect(skyCardRect.left + dp(1), skyCardRect.top + dp(1.5f), skyCardRect.right - dp(1), skyCardRect.bottom + dp(1.5f), dp(22), dp(22), skyCardPaint);
-        }
-        skyCardPaint.setColor(SkyPalette.getSurfaceContainer());
-        canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyCardPaint);
-        if (!dark) {
-            skyStrokePaint.setColor(SkyPalette.getOutline());
-            canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyStrokePaint);
-        }
+        skyCardRect.set(0f, 0f, right, h);
+        fillSkyCardRadii(archive ? 3 : getSkyGroupFlags(), skyCardRadii);
+        skyCardPaint.setColor(skyCardColor());
+        skyCardPaint.setAlpha(255);
+        skyCardPaint.setStyle(Paint.Style.FILL);
+        skyCardPath.reset();
+        skyCardPath.addRoundRect(skyCardRect, skyCardRadii, Path.Direction.CW);
+        canvas.drawPath(skyCardPath, skyCardPaint);
     }
 
     private void drawSkyArchiveTile(Canvas canvas) {
         if (!ExteraConfig.getSkyTheme() || currentDialogFolderId == 0 || inPreviewMode || translationX != 0 || cornerProgress != 0f) {
             return;
         }
+        ensureSkyPaints();
         final float w = getMeasuredWidth();
         final float h = getMeasuredHeight();
         final float tile = dp(44);
         final float left = w - tile;
-        final float top = (h - tile) / 2f;
-        skyCardRect.set(left, top, w, top + tile);
-        final boolean dark = Theme.isCurrentThemeDark();
-        if (!dark) {
-            skyCardPaint.setColor(SkyPalette.getCardShadow());
-            canvas.drawRoundRect(left + dp(1), top + dp(1.5f), w - dp(1), top + tile + dp(1.5f), dp(22), dp(22), skyCardPaint);
-        }
-        skyCardPaint.setColor(SkyPalette.getSurfaceContainer());
-        canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyCardPaint);
-        if (!dark) {
-            skyStrokePaint.setColor(SkyPalette.getOutline());
-            canvas.drawRoundRect(skyCardRect, dp(22), dp(22), skyStrokePaint);
-        }
+        skyCardRect.set(left, 0f, w, h);
+        fillSkyCardRadii(3, skyCardRadii);
+        skyCardPaint.setColor(skyHeaderBackgroundColor());
+        skyCardPaint.setAlpha(255);
+        skyCardPaint.setStyle(Paint.Style.FILL);
+        skyCardPath.reset();
+        skyCardPath.addRoundRect(skyCardRect, skyCardRadii, Path.Direction.CW);
+        canvas.drawPath(skyCardPath, skyCardPaint);
         final int count = Math.max(0, unreadCount);
-        final String text = count > 99 ? "99+" : String.valueOf(count);
         if (count > 0) {
-            skyCardPaint.setColor(SkyPalette.getAccent());
-            canvas.drawCircle(w - tile / 2f, h / 2f, dp(15), skyCardPaint);
-            skyTextPaint.setColor(SkyPalette.getOnPrimary());
-        } else {
-            skyTextPaint.setColor(SkyPalette.getOnSurfaceVariant());
+            final String text = count > 99 ? "99+" : String.valueOf(count);
+            skyTextPaint.setColor(skyHeaderIconColor());
+            final float baseline = h / 2f - (skyTextPaint.descent() + skyTextPaint.ascent()) / 2f;
+            canvas.drawText(text, w - tile / 2f, baseline, skyTextPaint);
         }
-        final float baseline = h / 2f - (skyTextPaint.descent() + skyTextPaint.ascent()) / 2f;
-        canvas.drawText(text, w - tile / 2f, baseline, skyTextPaint);
     }
 
     protected void onDraw(Canvas canvas) {
@@ -4513,14 +4649,19 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
 
             if (timeLayout != null && currentDialogFolderId == 0) {
+                final boolean skyTime = ExteraConfig.getSkyTheme();
                 canvas.save();
-                if (ExteraConfig.getSkyTheme() && skyCardPaint != null) {
-                    skyCardPaint.setColor(SkyPalette.getSurfaceContainerLow());
+                if (skyTime) {
+                    ensureSkyPaints();
+                    final float pinShift = getIsPinned() ? dp(20) : 0f;
                     float pillLeft = timeLeft - dp(6);
                     float pillTop = timeTop - dp(2);
-                    float pillRight = timeLeft + timeLayout.getWidth() + dp(6);
+                    float pillRight = timeLeft + pinShift + timeLayout.getWidth() + dp(6);
                     float pillBottom = timeTop + timeLayout.getHeight() + dp(2);
                     rect.set(pillLeft, pillTop, pillRight, pillBottom);
+                    skyCardPaint.setColor(skyTimePillColor());
+                    skyCardPaint.setAlpha(255);
+                    skyCardPaint.setStyle(Paint.Style.FILL);
                     canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, skyCardPaint);
                 }
                 canvas.translate(timeLeft, timeTop);
@@ -4544,17 +4685,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         dx + pd.getIntrinsicWidth(),
                         dy + pd.getIntrinsicHeight());
 
-
-                    int a = timeTextPaint.getAlpha();
-                    timeTextPaint.setAlpha(27);
-                    canvas.drawRoundRect(l, y, r, y + dp(17), dp(17 / 2f), dp(17 / 2f), timeTextPaint);
-                    timeTextPaint.setAlpha(a);
+                    if (!skyTime) {
+                        int a = timeTextPaint.getAlpha();
+                        timeTextPaint.setAlpha(27);
+                        canvas.drawRoundRect(l, y, r, y + dp(17), dp(17 / 2f), dp(17 / 2f), timeTextPaint);
+                        timeTextPaint.setAlpha(a);
+                    }
 
                     pd.draw(canvas);
                 }
 
                 final int tpColor = timeLayout.getPaint().getColor();
-                final int timeColor = resourcesProvider == null ? timeTextPaint.getColor() : Theme.getColor(timeTextPaint == Theme.dialogs_timePaint ? Theme.key_chats_date : timeTextPaint == Theme.dialogs_timePaintBold ? Theme.key_chats_date_bold : Theme.key_telegram_color_text, resourcesProvider);
+                final int timeColor = skyTime ? skyTimeTextColor() : (resourcesProvider == null ? timeTextPaint.getColor() : Theme.getColor(timeTextPaint == Theme.dialogs_timePaint ? Theme.key_chats_date : timeTextPaint == Theme.dialogs_timePaintBold ? Theme.key_chats_date_bold : Theme.key_telegram_color_text, resourcesProvider));
                 final boolean updateTextColor = tpColor != timeColor;
                 if (updateTextColor) {
                     timeLayout.getPaint().setColor(timeColor);
@@ -4938,19 +5080,40 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final boolean drawCounterMuted = isCounterMuted();
                 drawCounter(canvas, drawCounterMuted, countTop, countLeft, countLeftOld, 1f, false);
                 if (drawMention) {
-                    Theme.dialogs_countPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                    final boolean skyMention = ExteraConfig.getSkyTheme();
+                    if (!skyMention) {
+                        Theme.dialogs_countPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                    }
 
                     if (mentionLayout != null) {
                         int x = mentionLeft;
                         rect.set(x, countTop, x + mentionWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
-                        Paint paint = drawCounterMuted && folderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
-                        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint);
-                        Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                        if (skyMention) {
+                            if (skyBadgePaint == null) {
+                                skyBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                            }
+                            final boolean mentionMuted = drawCounterMuted || currentDialogFolderId != 0;
+                            skyBadgePaint.setColor(mentionMuted ? skyMutedBackgroundColor() : skyUnreadBackgroundColor());
+                            skyBadgePaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                            final int oldTextColor = Theme.dialogs_countTextPaint2.getColor();
+                            Theme.dialogs_countTextPaint2.setColor(mentionMuted ? skyMutedTextColor() : skyUnreadTextColor());
+                            Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, skyBadgePaint);
+                            canvas.save();
+                            canvas.translate(mentionLeft + dp(BADGE_TEXT_PADDING), countTop + dp(4));
+                            mentionLayout.draw(canvas);
+                            canvas.restore();
+                            Theme.dialogs_countTextPaint2.setColor(oldTextColor);
+                        } else {
+                            Paint paint = drawCounterMuted && folderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
+                            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint);
+                            Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
-                        canvas.save();
-                        canvas.translate(mentionLeft + dp(BADGE_TEXT_PADDING), countTop + dp(4));
-                        mentionLayout.draw(canvas);
-                        canvas.restore();
+                            canvas.save();
+                            canvas.translate(mentionLeft + dp(BADGE_TEXT_PADDING), countTop + dp(4));
+                            mentionLayout.draw(canvas);
+                            canvas.restore();
+                        }
                     } else {
                         final Drawable drawable = Theme.dialogs_mentionDrawable;
 
@@ -5189,7 +5352,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !ExteraConfig.getSkyTheme()) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
@@ -5226,7 +5389,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         if (clipArchive) {
             final int cy = (int) (getMeasuredHeight() * (1f - archivePullProgress));
-            final int color = Theme.getColor(Theme.key_windowBackgroundWhite);
+            final int color = ExteraConfig.getSkyTheme() ? skyListBackgroundColor() : Theme.getColor(Theme.key_windowBackgroundWhite);
             if (archiveFadeGradientDrawable == null) {
                 archiveFadeGradientDrawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, null);
             }
@@ -5649,6 +5812,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             Paint paint;
             int fillPaintAlpha = 255;
             boolean restoreCountTextPaint = false;
+            final boolean skyCounter = ExteraConfig.getSkyTheme();
+            int skyOldTextColor = 0;
             if (outline) {
                 if (counterPaintOutline == null) {
                     counterPaintOutline = new Paint();
@@ -5664,7 +5829,16 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         Color.alpha(color) / 255f
                 ));
             }
-            if (isTopic && forumTopic.read_inbox_max_id == 0) {
+            if (skyCounter) {
+                if (skyBadgePaint == null) {
+                    skyBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                }
+                paint = skyBadgePaint;
+                final boolean mutedPill = drawCounterMuted || currentDialogFolderId != 0;
+                paint.setColor(mutedPill ? skyMutedBackgroundColor() : skyUnreadBackgroundColor());
+                skyOldTextColor = Theme.dialogs_countTextPaint2.getColor();
+                Theme.dialogs_countTextPaint2.setColor(mutedPill ? skyMutedTextColor() : skyUnreadTextColor());
+            } else if (isTopic && forumTopic.read_inbox_max_id == 0) {
                 if (topicCounterPaint == null) {
                     topicCounterPaint = new Paint();
                 }
@@ -5799,7 +5973,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_countTextPaint2.setAlpha(textAlpha);
                 canvas.restore();
             }
-            if (restoreCountTextPaint) {
+            if (skyCounter) {
+                Theme.dialogs_countTextPaint2.setColor(skyOldTextColor);
+            } else if (restoreCountTextPaint) {
                 Theme.dialogs_countTextPaint2.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
             }
         }

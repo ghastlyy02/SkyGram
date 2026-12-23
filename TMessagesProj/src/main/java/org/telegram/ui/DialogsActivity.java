@@ -3111,6 +3111,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (item == null) {
             return;
         }
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int backgroundColor = dark ? 0xFF1B3B5A : 0xFFD4E8FC;
+        final int iconColor = dark ? 0xFFCBE6FF : 0xFF0B4F82;
         ViewGroup.LayoutParams rawLp = item.getLayoutParams();
         if (rawLp instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) rawLp;
@@ -3123,10 +3126,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             rawLp.height = dp(42);
         }
         GradientDrawable content = new GradientDrawable();
-        content.setColor(SkyPalette.getSurfaceContainer());
+        content.setShape(GradientDrawable.RECTANGLE);
+        content.setColor(backgroundColor);
         content.setCornerRadius(dp(14));
-        item.setBackground(new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(SkyPalette.getAccent(), 46)), content, null));
-        item.setIconColor(SkyPalette.getOnSurface());
+        item.setBackground(new RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(iconColor, 46)), content, null));
+        item.setIconColor(iconColor);
         item.setVisibility(View.VISIBLE);
         item.setAlpha(1f);
     }
@@ -3693,6 +3697,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchItem.setSearchFieldHint(getString(R.string.Search));
         searchItem.setContentDescription(getString(R.string.Search));
         if (ExteraConfig.getSkyTheme() && !onlySelect && searchString == null && folderId == 0 && communityId == 0) {
+            searchItem.setVisibility(View.GONE);
             if (passcodeItem != null) {
                 menu.removeView(passcodeItem);
             }
@@ -4351,19 +4356,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.listView.setClipToPadding(false);
             viewPage.listView.setPivotY(0);
             if (ExteraConfig.getSkyTheme()) {
+                viewPage.listView.setBackgroundColor(Theme.isCurrentThemeDark() ? 0xFF0D151E : 0xFFEBF4FD);
                 viewPage.listView.addItemDecoration(new RecyclerView.ItemDecoration() {
                     @Override
                     public void getItemOffsets(Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
                         if (view instanceof DialogCell) {
+                            final DialogCell cell = (DialogCell) view;
                             outRect.left = dp(12);
                             outRect.right = dp(12);
-                            outRect.top = dp(3);
-                            outRect.bottom = dp(3);
+                            outRect.top = 0;
+                            outRect.bottom = cell.isSkyGroupLast() ? dp(10) : Math.round(dpf2(2.5f));
                         }
                     }
                 });
             }
-            if (initialDialogsType == DIALOGS_TYPE_BOT_REQUEST_PEER) {
+            if (initialDialogsType == DIALOGS_TYPE_BOT_REQUEST_PEER && !ExteraConfig.getSkyTheme()) {
                 ThemeBind.backgroundColor(viewPage.listView, Theme.key_windowBackgroundGray, getResourceProvider());
             }
             viewPage.dialogsItemAnimator = new DialogsItemAnimator(viewPage.listView) {
@@ -14454,6 +14461,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         checkUi_itemSpeedVisibility();
         checkUi_itemPasscodeVisibility();
         checkUi_itemSearchVisibility();
+        checkUi_itemSkyButtonsVisibility();
     }
 
     private void checkUi_itemBackButtonVisibility() {
@@ -14511,15 +14519,34 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemSearchVisibility() {
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final boolean suppressSkySearch = ExteraConfig.getSkyTheme() && !onlySelect && searchString == null && folderId == 0 && communityId == 0;
+        final float factor0 = suppressSkySearch || !isSupportSearch() ? 0 : 1;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
-        FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
+        if (suppressSkySearch) {
+            if (searchItem != null) {
+                searchItem.setVisibility(View.GONE);
+            }
+        } else {
+            FragmentFloatingButton.setAnimatedVisibility(searchItem, factor);
+        }
         if (dialogStoriesCell != null) {
             dialogStoriesCell.invalidate();
         }
+    }
+
+    private void checkUi_itemSkyButtonsVisibility() {
+        if (skyMarkReadItem == null && skySearchButtonItem == null) {
+            return;
+        }
+        final float factor1 = 1f - animatorSearchVisible.getFloatValue();
+        final float factor2 = 1f - getRightSlidingProgress();
+        final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
+        final float factor = factor1 * factor2 * factor3;
+        FragmentFloatingButton.setAnimatedVisibility(skyMarkReadItem, factor);
+        FragmentFloatingButton.setAnimatedVisibility(skySearchButtonItem, factor);
     }
 
     private boolean isSupportSearch() {
