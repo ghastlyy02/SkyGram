@@ -40,11 +40,18 @@ public class DividerCell extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (ExteraConfig.getSkyTheme()) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), Math.max(1, AndroidUtilities.dp(2)));
+            return;
+        }
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), getPaddingTop() + getPaddingBottom() + 1);
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (ExteraConfig.getSkyTheme()) {
+            return;
+        }
         if (forceDarkTheme) {
             paint.setColor(ColorUtils.blendARGB(Color.BLACK, Theme.getColor(Theme.key_voipgroup_dialogBackground, resourcesProvider),  0.2f));
         } else {

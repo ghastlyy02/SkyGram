@@ -77,6 +77,7 @@ import org.telegram.ui.ActionBar.ActionBarAnimatedSubtitleOverlayContainer;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -94,6 +95,9 @@ import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
 import org.telegram.ui.Components.RadialProgress;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkyRoundedDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.TypefaceSpan;
 import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.HintView2;
@@ -442,6 +446,49 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         addView(listViewMini,  LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, FAKE_TOP_PADDING, 0, 0));
         setClipChildren(false);
         setClipToPadding(false);
+        if (ExteraConfig.getSkyTheme()) {
+            recyclerListView.setVisibility(View.GONE);
+            listViewMini.setVisibility(View.GONE);
+            LinearLayout capsule = new LinearLayout(getContext());
+            capsule.setOrientation(LinearLayout.HORIZONTAL);
+            capsule.setGravity(Gravity.CENTER_VERTICAL);
+            capsule.setPadding(dp(12), 0, dp(16), 0);
+            capsule.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 24f));
+            capsule.setClickable(true);
+            capsule.setFocusable(true);
+            SkySpringTouch.attach(capsule);
+            FrameLayout badgeWrap = new FrameLayout(getContext());
+            SkyMorphBadgeDrawable badge = new SkyMorphBadgeDrawable();
+            badge.setColor(SkyPalette.getPill());
+            badgeWrap.setBackground(badge);
+            ImageView plus = new ImageView(getContext());
+            plus.setImageResource(R.drawable.msg_mini_addstory);
+            plus.setScaleType(ImageView.ScaleType.CENTER);
+            plus.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+            badgeWrap.addView(plus, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+            capsule.addView(badgeWrap, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            TextView label = new TextView(getContext());
+            label.setText(R.string.SkyGramAddStory);
+            label.setTextSize(14.5f);
+            label.setTypeface(AndroidUtilities.bold());
+            label.setTextColor(SkyPalette.getOnSurface());
+            label.setSingleLine(true);
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            labelLp.leftMargin = dp(10);
+            capsule.addView(label, labelLp);
+            capsule.setOnClickListener(v -> {
+                try {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                } catch (Exception ignored) {}
+                badge.animateTo(true, true);
+                if (!MessagesController.getInstance(currentAccount).storiesEnabled()) {
+                    showPremiumHint();
+                } else {
+                    openStoryRecorder();
+                }
+            });
+            addView(capsule, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 12, 7, 12, 0));
+        }
         checkUi_titleVisibility();
 
         updateItems(false, false);

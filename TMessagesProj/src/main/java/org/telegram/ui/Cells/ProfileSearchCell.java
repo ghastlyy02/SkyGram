@@ -395,7 +395,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         if (checkBox != null) {
             checkBox.measure(MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY));
         }
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), callCellStyle ? dp(56) : (dp(60) + (useSeparator ? 1 : 0)));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), callCellStyle ? dp(ExteraConfig.getSkyTheme() ? 62 : 56) : (dp(60) + (useSeparator ? 1 : 0)));
     }
 
     @Override
@@ -965,7 +965,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             return;
         }
 
-        if (useSeparator) {
+        if (useSeparator && !ExteraConfig.getSkyTheme()) {
             Paint dividerPaint = null;
             if (customPaints && resourcesProvider != null) {
                 dividerPaint = resourcesProvider.getPaint(Theme.key_paint_divider);

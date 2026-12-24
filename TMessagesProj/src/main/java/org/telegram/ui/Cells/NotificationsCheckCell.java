@@ -23,13 +23,18 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.Switch;
 
 public class NotificationsCheckCell extends FrameLayout {
@@ -39,6 +44,7 @@ public class NotificationsCheckCell extends FrameLayout {
     private TextView multilineValueTextView;
     @SuppressWarnings("FieldCanBeLocal")
     private ImageView imageView;
+    private SkyMorphBadgeDrawable skyMorphBadge;
     private Switch checkBox;
     private boolean needDivider;
     private boolean drawLine = true;
@@ -76,7 +82,16 @@ public class NotificationsCheckCell extends FrameLayout {
             imageView = new ImageView(context);
             imageView.setFocusable(false);
             imageView.setScaleType(ImageView.ScaleType.CENTER);
-            addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 9, 0, 7, 0));
+            if (ExteraConfig.getSkyTheme()) {
+                skyMorphBadge = new SkyMorphBadgeDrawable();
+                skyMorphBadge.setColor(SkyPalette.getPill());
+                skyMorphBadge.setDrawBorder(false);
+                imageView.setBackground(skyMorphBadge);
+                imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
+                addView(imageView, LayoutHelper.createFrame(30, 30, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 18, 0, 18, 0));
+            } else {
+                addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 9, 0, 7, 0));
+            }
         }
 
         textView = new TextView(context);
@@ -122,6 +137,9 @@ public class NotificationsCheckCell extends FrameLayout {
         checkBox.setFocusable(false);
 
         setClipChildren(false);
+        if (ExteraConfig.getSkyTheme()) {
+            SkySpringTouch.attach(this);
+        }
     }
 
     public Switch getCheckBox() {
@@ -160,8 +178,18 @@ public class NotificationsCheckCell extends FrameLayout {
     public void setTextAndValueAndIconAndCheck(CharSequence text, CharSequence value, int iconResId, boolean checked, int iconType, boolean multiline, boolean divider, boolean animated) {
         textView.setText(text);
         if (imageView != null) {
-            imageView.setImageResource(iconResId);
-            ThemeBind.colorFilter(imageView, Theme.key_dialogIcon, PorterDuff.Mode.MULTIPLY);
+            if (ExteraConfig.getSkyTheme()) {
+                if (iconResId != 0) {
+                    imageView.setVisibility(VISIBLE);
+                    imageView.setImageResource(iconResId);
+                    imageView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+                } else {
+                    imageView.setVisibility(GONE);
+                }
+            } else {
+                imageView.setImageResource(iconResId);
+                ThemeBind.colorFilter(imageView, Theme.key_dialogIcon, PorterDuff.Mode.MULTIPLY);
+            }
         }
         checkBox.setChecked(checked, iconType, animationsEnabled);
         setMultiline(multiline);
@@ -172,7 +200,15 @@ public class NotificationsCheckCell extends FrameLayout {
         }
         (isMultiline ? multilineValueTextView : valueTextView).setVisibility(VISIBLE);
         checkBox.setContentDescription(text);
-        needDivider = divider;
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
+    }
+
+    @Override
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        if (skyMorphBadge != null && ExteraConfig.getSkyTheme()) {
+            skyMorphBadge.animatePress(pressed);
+        }
     }
 
     public void setMultiline(boolean multiline) {
@@ -214,7 +250,7 @@ public class NotificationsCheckCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             canvas.drawLine(
                 LocaleController.isRTL ? 0 : dp(imageView != null ? textOffset - AndroidUtilities.dp(2) : 20),
                 getMeasuredHeight() - 1,
@@ -223,7 +259,7 @@ public class NotificationsCheckCell extends FrameLayout {
                 Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider)
             );
         }
-        if (drawLine) {
+        if (drawLine && !ExteraConfig.getSkyTheme()) {
             int x = LocaleController.isRTL ? dp(76) : getMeasuredWidth() - dp(76) - 1;
             int y = (getMeasuredHeight() - dp(22)) / 2;
             canvas.drawRect(x, y, x + 2, y + dp(22), Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider));

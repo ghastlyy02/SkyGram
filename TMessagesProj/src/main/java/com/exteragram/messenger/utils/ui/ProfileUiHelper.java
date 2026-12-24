@@ -52,6 +52,12 @@ public final class ProfileUiHelper {
     private static final float MATERIAL3_PRESSED_CORNER_RADIUS_DP = 12f;
     private static final float MATERIAL3_ICON_SIZE_DP = 24f;
 
+    private static final float SKY_CONTAINER_HEIGHT_DP = 62f;
+    private static final float SKY_CONTAINER_GAP_DP = 3f;
+    private static final float SKY_OUTER_CORNER_RADIUS_DP = 22f;
+    private static final float SKY_INNER_CORNER_RADIUS_DP = 6f;
+    private static final float SKY_ICON_SIZE_DP = 26f;
+
     private static final float MATERIAL3_LABEL_MARGIN_TOP_DP = 6f;
     private static final float MATERIAL3_LABEL_HEIGHT_DP = 20f;
     private static final float MATERIAL3_LABEL_TEXT_SIZE_DP = 14f;
@@ -69,10 +75,14 @@ public final class ProfileUiHelper {
     }
 
     public static boolean isMaterial3Style() {
-        return ExteraConfig.getNewProfileActionsStyle();
+        return ExteraConfig.getSkyTheme() || ExteraConfig.getNewProfileActionsStyle();
     }
 
     public static int getBandHeight() {
+        if (ExteraConfig.getSkyTheme()) {
+            return dp(8f + SKY_CONTAINER_HEIGHT_DP + MATERIAL3_LABEL_MARGIN_TOP_DP
+                    + MATERIAL3_LABEL_HEIGHT_DP + MATERIAL3_BOTTOM_PADDING_DP);
+        }
         return dp(isMaterial3Style() ? MATERIAL3_BAND_HEIGHT_DP : LEGACY_BAND_HEIGHT_DP);
     }
 
@@ -81,6 +91,9 @@ public final class ProfileUiHelper {
     }
 
     public static float getContainerGap(float availableWidth, int count) {
+        if (ExteraConfig.getSkyTheme()) {
+            return dpf2(SKY_CONTAINER_GAP_DP);
+        }
         final float gap = dpf2(MATERIAL3_CONTAINER_GAP_DP);
         if (count < 2) {
             return gap;
@@ -90,14 +103,31 @@ public final class ProfileUiHelper {
     }
 
     public static float getContainerHeight() {
+        if (ExteraConfig.getSkyTheme()) {
+            return dpf2(SKY_CONTAINER_HEIGHT_DP);
+        }
         return dpf2(MATERIAL3_CONTAINER_HEIGHT_DP);
     }
 
     public static float getCornerRadius(float pressProgress) {
+        if (ExteraConfig.getSkyTheme()) {
+            return dpf2(SKY_OUTER_CORNER_RADIUS_DP);
+        }
         return Math.max(0, lerp(getContainerHeight() / 2f, dpf2(MATERIAL3_PRESSED_CORNER_RADIUS_DP), pressProgress));
     }
 
+    public static float getSkyOuterCornerRadius() {
+        return dpf2(SKY_OUTER_CORNER_RADIUS_DP);
+    }
+
+    public static float getSkyInnerCornerRadius() {
+        return dpf2(SKY_INNER_CORNER_RADIUS_DP);
+    }
+
     public static int getIconSize() {
+        if (ExteraConfig.getSkyTheme()) {
+            return dp(SKY_ICON_SIZE_DP);
+        }
         return dp(MATERIAL3_ICON_SIZE_DP);
     }
 

@@ -3533,8 +3533,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         return ExteraConfig.getSkyTheme() || (segmentedSectionsEnabled && ExteraConfig.getDividerStyle() == DividerStyle.SEGMENTS);
     }
 
-    private static int getSegmentedSectionGapDp() {
-        return ExteraConfig.getSkyTheme() ? 3 : SEGMENTED_SECTION_GAP_DP;
+    private static float getSegmentedSectionGapDp() {
+        return ExteraConfig.getSkyTheme() ? 2.5f : SEGMENTED_SECTION_GAP_DP;
     }
 
     private float getSegmentedSectionInnerRadius() {

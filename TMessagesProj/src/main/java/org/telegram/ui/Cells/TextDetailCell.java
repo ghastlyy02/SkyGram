@@ -26,15 +26,19 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.utils.system.VibratorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
@@ -47,6 +51,7 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     public final LinkSpanDrawable.LinksTextView rightValueTextView;
     private final TextView showMoreTextView = null;
     private final ImageView imageView;
+    private SkyMorphBadgeDrawable skyMorphBadge;
     private boolean needDivider;
     private boolean contentDescriptionValueFirst;
     private boolean multiline;
@@ -171,6 +176,9 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
         imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
         addView(imageView, LayoutHelper.createFrameRelatively(48, 48, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+        if (ExteraConfig.getSkyTheme()) {
+            SkySpringTouch.attach(this);
+        }
     }
 
     protected int processColor(int color) {
@@ -193,7 +201,7 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-            multiline ? heightMeasureSpec : MeasureSpec.makeMeasureSpec(dp(60) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+            multiline ? heightMeasureSpec : MeasureSpec.makeMeasureSpec(dp(60) + (needDivider && !ExteraConfig.getSkyTheme() ? 1 : 0), MeasureSpec.EXACTLY)
         );
     }
 
@@ -225,7 +233,16 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
         imageView.setContentDescription(imageContentDescription);
         if (drawable == null) {
             imageView.setBackground(null);
+            imageView.clearColorFilter();
             imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        } else if (ExteraConfig.getSkyTheme()) {
+            if (skyMorphBadge == null) {
+                skyMorphBadge = new SkyMorphBadgeDrawable();
+            }
+            skyMorphBadge.setColor(SkyPalette.getPill());
+            imageView.setBackground(skyMorphBadge);
+            imageView.setColorFilter(new android.graphics.PorterDuffColorFilter(SkyPalette.getAccent(), android.graphics.PorterDuff.Mode.SRC_IN));
+            imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         } else {
             ThemeBind.selectorBackground(imageView, Theme.createSimpleSelectorCircleDrawable(dp(48), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector, resourcesProvider)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -280,8 +297,16 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     }
 
     @Override
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        if (skyMorphBadge != null && ExteraConfig.getSkyTheme()) {
+            skyMorphBadge.animatePress(pressed);
+        }
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             Paint paint = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : Theme.dividerPaint;
             if (paint == null) paint = Theme.dividerPaint;
             canvas.drawLine(

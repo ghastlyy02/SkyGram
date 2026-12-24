@@ -59,6 +59,9 @@ import androidx.collection.LongSparseArray;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.math.MathUtils;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -196,6 +199,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private final float[] skyCardRadii = new float[8];
     private final RectF skyCardRect = new RectF();
     private boolean skyArchiveRow;
+    private boolean skySwipeSpringing;
+    private SpringAnimation skySwipeSpringAnimation;
 
     private static final int SKY_LIGHT_LIST_BG = 0xFFEBF4FD;
     private static final int SKY_LIGHT_CARD = 0xFFFFFFFF;
@@ -2780,7 +2785,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         } else if (countString != null || mentionString != null || drawReactionMention || drawPollVotesMention) {
             if (countString != null) {
-                countWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(countString)));
+                final int measuredCount = (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(countString));
+                if (ExteraConfig.getSkyTheme()) {
+                    final int totalWidth = Math.max(dp(22), measuredCount + dp(14));
+                    countWidth = Math.max(1, totalWidth - dp(BADGE_TEXT_PADDING * 2));
+                } else {
+                    countWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), measuredCount);
+                }
                 countLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint2, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                 int w = countWidth + dp(BADGE_GAP);
                 messageWidth -= w;
@@ -4028,7 +4039,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             }
                         }
 
-                        int countOldWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(oldStr)));
+                        int countOldWidth;
+                        if (ExteraConfig.getSkyTheme()) {
+                            final int oldMeasured = (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(oldStr));
+                            countOldWidth = Math.max(1, Math.max(dp(22), oldMeasured + dp(14)) - dp(BADGE_TEXT_PADDING * 2));
+                        } else {
+                            countOldWidth = Math.max(dp(BADGE_TEXT_MIN_WIDTH), (int) Math.ceil(Theme.dialogs_countTextPaint2.measureText(oldStr)));
+                        }
                         countOldLayout = new StaticLayout(oldSpannableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         countAnimationStableLayout = new StaticLayout(stableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         countAnimationInLayout = new StaticLayout(newSpannableStr, Theme.dialogs_countTextPaint2, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
@@ -4124,6 +4141,28 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     @Override
     public float getTranslationX() {
         return translationX;
+    }
+
+    public void startSkySwipeReturnSpring() {
+        if (!ExteraConfig.getSkyTheme() || skySwipeSpringing || translationX == 0f) {
+            return;
+        }
+        if (skySwipeSpringAnimation != null) {
+            skySwipeSpringAnimation.cancel();
+        }
+        skySwipeSpringing = true;
+        SpringAnimation spring = new SpringAnimation(this, DynamicAnimation.TRANSLATION_X, 0f);
+        spring.setSpring(new SpringForce(0f)
+                .setStiffness(430f)
+                .setDampingRatio(0.64f));
+        spring.addEndListener((animation, canceled, value, velocity) -> {
+            skySwipeSpringing = false;
+            if (!canceled) {
+                setTranslationX(0f);
+            }
+        });
+        skySwipeSpringAnimation = spring;
+        spring.start();
     }
 
     @Override
@@ -5813,6 +5852,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             int fillPaintAlpha = 255;
             boolean restoreCountTextPaint = false;
             final boolean skyCounter = ExteraConfig.getSkyTheme();
+            final float skyBadgeHeight = dp(skyCounter ? 22 : BADGE_SIZE);
+            final float skyBadgeRadius = skyCounter ? dp(11) : dp(BADGE_SIZE / 2f);
             int skyOldTextColor = 0;
             if (outline) {
                 if (counterPaintOutline == null) {
@@ -5858,7 +5899,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                 int x = countLeftLocal;
-                rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
+                rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + skyBadgeHeight);
 
                 int restoreToCount = canvas.save();
                 if (globalScale != 1f) {
@@ -5885,9 +5926,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    canvas.drawRoundRect(rect, dp(BADGE_SIZE / 2f), dp(BADGE_SIZE / 2f), paint);
+                    canvas.drawRoundRect(rect, skyBadgeRadius, skyBadgeRadius, paint);
                     if (outline) {
-                        canvas.drawRoundRect(rect, dp(BADGE_SIZE / 2f), dp(BADGE_SIZE / 2f), counterPaintOutline);
+                        canvas.drawRoundRect(rect, skyBadgeRadius, skyBadgeRadius, counterPaintOutline);
                     }
                 }
                 if (drawLayout != null) {
@@ -5909,7 +5950,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
                 float countLeft = countLeftLocal * progressHalf + countLeftOld * (1f - progressHalf);
                 float x = countLeft;
-                rect.set(x, countTop, x + (countWidth * progressHalf) + (countWidthOld * (1f - progressHalf)) + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
+                rect.set(x, countTop, x + (countWidth * progressHalf) + (countWidthOld * (1f - progressHalf)) + dp(BADGE_TEXT_PADDING * 2), countTop + skyBadgeHeight);
 
                 float scale = 1f;
                 if (progressFinal <= 0.5f) {
@@ -5937,9 +5978,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    canvas.drawRoundRect(rect, dp(BADGE_SIZE / 2f), dp(BADGE_SIZE / 2f), paint);
+                    canvas.drawRoundRect(rect, skyBadgeRadius, skyBadgeRadius, paint);
                     if (outline) {
-                        canvas.drawRoundRect(rect, dp(BADGE_SIZE / 2f), dp(BADGE_SIZE / 2f), counterPaintOutline);
+                        canvas.drawRoundRect(rect, skyBadgeRadius, skyBadgeRadius, counterPaintOutline);
                     }
                 }
                 if (countAnimationStableLayout != null) {

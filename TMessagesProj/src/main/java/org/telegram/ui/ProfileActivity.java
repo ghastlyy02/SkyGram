@@ -330,6 +330,7 @@ import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SkyCardDrawable;
+import org.telegram.ui.Components.SkyRoundedDrawable;
 import org.telegram.ui.Components.ReplaceableIconDrawable;
 import org.telegram.ui.Components.ScamDrawable;
 import org.telegram.ui.Components.ShareAlert;
@@ -1504,7 +1505,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     final int bannerWidth = getMeasuredWidth();
                     final int color1 = SkyPalette.getHeroStart();
                     final int color2 = SkyPalette.getHeroEnd();
-                    final int color3 = getThemedColor(Theme.key_windowBackgroundGray);
+                    final int color3 = ExteraConfig.getSkyTheme() ? SkyPalette.getSurface() : getThemedColor(Theme.key_windowBackgroundGray);
                     if (skyBannerGradient == null || skyBannerWidth != bannerWidth || skyBannerHeight != y1
                             || skyBannerColor1 != color1 || skyBannerColor2 != color2 || skyBannerColor3 != color3) {
                         skyBannerWidth = bannerWidth;
@@ -5982,6 +5983,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         nameTextView.setTextColor(getThemedColor(Theme.key_profile_title));
         nameTextView.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(4));
+        if (ExteraConfig.getSkyTheme()) {
+            nameTextView.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 16f));
+            nameTextView.setPadding(dp(12), dp(5), dp(12), dp(5));
+        }
         nameTextView.setTextSizePx(dp(17.5f));
         nameTextView.setGravity(Gravity.LEFT);
         nameTextView.setTypeface(AndroidUtilities.bold());
@@ -6036,6 +6041,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         onlineTextView.setPivotX(dp(8));
         onlineTextView.setPivotY(dp(8));
         onlineTextView.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(2), AndroidUtilities.dp(4), AndroidUtilities.dp(2));
+        if (ExteraConfig.getSkyTheme()) {
+            onlineTextView.setBackground(new SkyRoundedDrawable(SkyPalette.getPill(), 12f));
+            onlineTextView.setPadding(dp(10), dp(3), dp(10), dp(3));
+        }
         onlineTextView.setFocusable(true);
         avatarContainer2.addView(onlineTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109 - 4, -2, 8 - 4, 0));
         checkPhotoDescriptionAlpha();
@@ -8615,7 +8624,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     /** Whether the pastel sky cover banner replaces the regular colored profile header. */
     private boolean isSkyBanner() {
-        return ExteraConfig.getProfileBanner() && !Theme.isCurrentThemeDark();
+        return ExteraConfig.getProfileBanner();
     }
 
     /** The color of the status by its kind (a theme key in its tag), over the colored header. */
@@ -14432,7 +14441,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean isSkyCardRow(int position) {
             return position >= 0 && (position == phoneRow || position == numberRow || position == usernameRow
                     || position == setUsernameRow || position == idDcRow || position == userInfoRow
-                    || position == bioRow || position == channelInfoRow);
+                    || position == bioRow || position == channelInfoRow || position == birthdayRow
+                    || position == channelRow || position == locationRow || position == noteRow);
+        }
+
+        private boolean isSkyCardPosition(int position) {
+            return position >= 0 && position < getItemCount() && isSkyCardRow(position)
+                    && (ExteraConfig.getSkyTheme() || ExteraConfig.getProfileM3Cards());
         }
 
         @Override
@@ -14450,14 +14465,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
-            final boolean skyCardRow = ExteraConfig.getProfileM3Cards() && isSkyCardRow(position);
+            final boolean skyCardRow = isSkyCardPosition(position) && holder.getItemViewType() != VIEW_TYPE_DIVIDER;
             if (skyCardRow) {
                 needsDivider = false;
                 if (!(holder.itemView.getBackground() instanceof SkyCardDrawable)) {
                     holder.itemView.setBackground(new SkyCardDrawable());
                 }
+                if (holder.itemView.getBackground() instanceof SkyCardDrawable) {
+                    ((SkyCardDrawable) holder.itemView.getBackground()).setGrouped(
+                            isSkyCardPosition(position - 1),
+                            isSkyCardPosition(position + 1));
+                }
             } else if (holder.itemView.getBackground() instanceof SkyCardDrawable) {
                 holder.itemView.setBackground(null);
+            }
+            if (holder.getItemViewType() == VIEW_TYPE_DIVIDER && ExteraConfig.getSkyTheme()) {
+                holder.itemView.setVisibility(View.GONE);
+                needsDivider = false;
+            } else if (holder.getItemViewType() == VIEW_TYPE_DIVIDER) {
+                holder.itemView.setVisibility(View.VISIBLE);
             }
 
             switch (holder.getItemViewType()) {

@@ -337,7 +337,9 @@ import org.telegram.ui.Components.Reactions.ReactionsEffectOverlay;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
+import org.telegram.ui.Components.SkyTopoWallpaperDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceWrapped;
@@ -5054,11 +5056,45 @@ public class ChatActivity extends BaseFragment implements
 
         contentView.setOccupyStatusBar(!inBubbleMode && !isInsideContainer && !inPreviewMode);
 
+        BlurredBackgroundColorProvider skyHeaderProvider = ExteraConfig.getSkyTheme()
+                ? new BlurredBackgroundColorProvider() {
+                    @Override
+                    public int getShadowColor() {
+                        return 0;
+                    }
+
+                    @Override
+                    public int getBackgroundColor() {
+                        return ColorUtils.setAlphaComponent(SkyPalette.getSurfaceContainer(), 235);
+                    }
+
+                    @Override
+                    public int getStrokeColorTop() {
+                        return 0;
+                    }
+
+                    @Override
+                    public int getStrokeColorBottom() {
+                        return 0;
+                    }
+                }
+                : BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate);
         actionBar.setupGlass(
             glassBackgroundDrawableFactory,
-            BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
+            skyHeaderProvider,
             ChatObject.isForum(currentChat));
         ChatHeaderUiHelper.applyChatHeaderGlassStyle(actionBar);
+        if (ExteraConfig.getSkyTheme()) {
+            actionBar.setDrawGlassMiddlePill(true);
+            actionBar.setGlassShadowAlpha(0f);
+            actionBar.setItemsColor(SkyPalette.getTextPrimary(), false);
+            actionBar.setItemsBackgroundColor(SkyPalette.getPill(), false);
+            actionBar.setTitleColor(SkyPalette.getTextPrimary());
+            actionBar.setSubtitleColor(SkyPalette.getTextSecondary());
+            if (avatarContainer != null) {
+                avatarContainer.setClipChildren(false);
+            }
+        }
         //actionBar.setChatAvatarContainer(avatarContainer);
         //avatarContainer.setActionBar(actionBar);
         setupHeaderMenuOverlay(parentView);
@@ -47755,6 +47791,11 @@ public class ChatActivity extends BaseFragment implements
 
     private void updateBackground() {
         if (contentView == null || parentThemeDelegate != null) {
+            return;
+        }
+        if (ExteraConfig.getSkyTheme()) {
+            contentView.setBackgroundColor(SkyPalette.getSurface());
+            contentView.setBackgroundImage(new SkyTopoWallpaperDrawable(), false);
             return;
         }
         if (themeDelegate.backgroundDrawable != null && contentView.getBackgroundImage() != null) {

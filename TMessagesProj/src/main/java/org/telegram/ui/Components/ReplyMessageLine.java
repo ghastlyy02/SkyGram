@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.core.math.MathUtils;
 
 import com.exteragram.messenger.ExteraConfig;
+import org.telegram.ui.ActionBar.SkyPalette;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -633,7 +634,9 @@ public class ReplyMessageLine {
         final float lineRight = rect.left + Math.max(dp(3), dp(2 * rad));
 
         final int c1 = color1Animated.set(color1);
-        color1Paint.setColor(Theme.multAlpha(c1, alpha));
+        color1Paint.setColor(ExteraConfig.getSkyTheme()
+                ? Theme.multAlpha(SkyPalette.getAccent(), alpha)
+                : Theme.multAlpha(c1, alpha));
 
         final float loadingAlpha = loadingStateT.set(loading);
         final float color2Alpha = this.color2Alpha.set(hasColor2);
@@ -707,10 +710,14 @@ public class ReplyMessageLine {
     }
 
     public void drawBackground(Canvas canvas, RectF rect, float leftRad, float rightRad, float bottomRad, float alpha, boolean hasQuote, boolean emojiOnly) {
-        radii[0] = radii[1] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(leftRad));
-        radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
-        radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
-        radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        if (ExteraConfig.getSkyTheme()) {
+            radii[0] = radii[1] = radii[2] = radii[3] = radii[4] = radii[5] = radii[6] = radii[7] = dp(14);
+        } else {
+            radii[0] = radii[1] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(leftRad));
+            radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
+            radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
+            radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        }
         drawBackground(canvas, rect, alpha, hasQuote, emojiOnly);
     }
 
@@ -745,7 +752,9 @@ public class ReplyMessageLine {
     public void drawBackground(Canvas canvas, RectF rect, float alpha, boolean hasQuote, boolean emojiOnly) {
         checkThemedDefault();
         if (!emojiOnly) {
-            backgroundPaint.setColor(Theme.multAlpha(backgroundColorAnimated.set(backgroundColor), alpha));
+            backgroundPaint.setColor(ExteraConfig.getSkyTheme()
+                    ? Theme.multAlpha(SkyPalette.getNestedPill(), alpha)
+                    : Theme.multAlpha(backgroundColorAnimated.set(backgroundColor), alpha));
             if (RadiiUtils.radiiAreSame(radii)) {
                 canvas.drawRoundRect(rect, radii[0], radii[0], backgroundPaint);
             } else {

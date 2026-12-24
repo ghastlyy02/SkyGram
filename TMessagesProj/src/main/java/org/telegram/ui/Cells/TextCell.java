@@ -39,6 +39,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -423,18 +424,37 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         }
     }
 
+    private void applySkyIcon(int resId) {
+        offsetFromImage = getOffsetFromImage(true);
+        imageView.setVisibility(VISIBLE);
+        imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
+        imageView.setTranslationX(dp(LocaleController.isRTL ? 0 : -3));
+        imageView.setTranslationY(0);
+        imageView.setImageResource(resId);
+        iconKeyColors = false;
+        colorfulIconDrawable = new SkyMorphBadgeDrawable();
+        colorfulIconDrawable.setColor(SkyPalette.getPill());
+        colorfulIconDrawable.setDrawBorder(false);
+        imageView.setBackground(colorfulIconDrawable);
+        imageView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+    }
+
     public void setTextAndIcon(CharSequence text, int resId, boolean divider) {
         imageLeft = getDefaultImageLeft();
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = null, false);
-        imageView.setImageResource(resId);
-        imageView.setVisibility(VISIBLE);
+        if (ExteraConfig.getSkyTheme()) {
+            applySkyIcon(resId);
+        } else {
+            imageView.setImageResource(resId);
+            imageView.setVisibility(VISIBLE);
+            imageView.setPadding(0, dp(7), 0, 0);
+        }
         valueTextView.setVisibility(GONE);
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
-        imageView.setPadding(0, dp(7), 0, 0);
         needDivider = divider;
         setWillNotDraw(!needDivider);
         if (emojiDrawable != null) {
@@ -605,8 +625,12 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         imageView.setTranslationX(0);
         imageView.setTranslationY(0);
-        imageView.setPadding(0, dp(7), 0, 0);
-        imageView.setImageResource(resId);
+        if (ExteraConfig.getSkyTheme()) {
+            applySkyIcon(resId);
+        } else {
+            imageView.setPadding(0, dp(7), 0, 0);
+            imageView.setImageResource(resId);
+        }
         needDivider = divider;
         setWillNotDraw(!needDivider);
         if (checkBox != null) {
@@ -656,10 +680,14 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueTextView.setVisibility(VISIBLE);
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
-        imageView.setTranslationX(0);
-        imageView.setTranslationY(0);
-        imageView.setPadding(0, dp(7), 0, 0);
-        imageView.setImageResource(resId);
+        if (ExteraConfig.getSkyTheme()) {
+            applySkyIcon(resId);
+        } else {
+            imageView.setTranslationX(0);
+            imageView.setTranslationY(0);
+            imageView.setPadding(0, dp(7), 0, 0);
+            imageView.setImageResource(resId);
+        }
         needDivider = divider;
         setWillNotDraw(!needDivider);
         if (checkBox != null) {
@@ -697,6 +725,10 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setColorfulIcon(int colorTop, int colorBottom, int resId, boolean filter) {
+        if (ExteraConfig.getSkyTheme()) {
+            applySkyIcon(resId);
+            return;
+        }
         offsetFromImage = getOffsetFromImage(true);
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
@@ -741,8 +773,12 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         checkBox.setVisibility(VISIBLE);
         checkBox.setChecked(checked, false);
         imageView.setVisibility(VISIBLE);
-        imageView.setPadding(0, dp(7), 0, 0);
-        imageView.setImageResource(resId);
+        if (ExteraConfig.getSkyTheme()) {
+            applySkyIcon(resId);
+        } else {
+            imageView.setPadding(0, dp(7), 0, 0);
+            imageView.setImageResource(resId);
+        }
         needDivider = divider;
         setWillNotDraw(!needDivider);
         if (emojiDrawable != null) {
@@ -1109,6 +1145,10 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         imageView.setImageDrawable(null);
         imageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(inDialogs ? Theme.key_dialogIcon : Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         imageView.setBackground(null);
+        imageView.setTranslationX(0);
+        imageView.setTranslationY(0);
+        imageView.setPadding(0, 0, 0, 0);
+        colorfulIconDrawable = null;
         if (emojiDrawable != null) {
             emojiDrawable.set((Drawable) null, false);
         }

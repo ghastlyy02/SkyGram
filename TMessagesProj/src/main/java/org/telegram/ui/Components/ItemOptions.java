@@ -73,6 +73,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.INavigationLayout;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.SharedPhotoVideoCell2;
@@ -95,6 +96,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 
 import java.lang.ref.WeakReference;
 import java.util.HashSet;
+import java.util.Locale;
 
 public class ItemOptions {
 
@@ -1501,6 +1503,47 @@ public class ItemOptions {
         }
     }
 
+    private void styleSkyMenuItems() {
+        if (layout == null) {
+            return;
+        }
+        layout.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 22f));
+        styleSkyMenuItemGroup(layout);
+    }
+
+    private void styleSkyMenuItemGroup(ViewGroup parent) {
+        if (parent == null) {
+            return;
+        }
+        final int pill = SkyPalette.getPill();
+        final int dangerColor = Theme.isCurrentThemeDark() ? 0xFF8C2323 : 0xFFC62828;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            final View child = parent.getChildAt(i);
+            if (child instanceof ActionBarMenuSubItem) {
+                final ActionBarMenuSubItem item = (ActionBarMenuSubItem) child;
+                final CharSequence text = item.textView != null ? item.textView.getText() : null;
+                final String lower = text != null ? text.toString().toLowerCase(Locale.US) : "";
+                final boolean danger = lower.contains("удал") || lower.contains("delete")
+                        || lower.contains("remove") || lower.contains("очист")
+                        || lower.contains("блок") || lower.contains("block");
+                item.setBackground(new SkyRoundedDrawable(danger ? dangerColor : pill, 6f));
+                if (danger) {
+                    item.setColors(Color.WHITE, Color.WHITE);
+                } else {
+                    item.setColors(SkyPalette.getTextPrimary(), SkyPalette.getAccent());
+                }
+                final ViewGroup.LayoutParams lp = item.getLayoutParams();
+                if (lp instanceof LinearLayout.LayoutParams) {
+                    ((LinearLayout.LayoutParams) lp).topMargin = dp(3);
+                    ((LinearLayout.LayoutParams) lp).bottomMargin = dp(3);
+                    item.setLayoutParams(lp);
+                }
+            } else if (child instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
+                styleSkyMenuItemGroup((ViewGroup) child);
+            }
+        }
+    }
+
     private boolean allowShowingOnTopOfKeyboard;
     public ItemOptions allowShowingOnTopOfKeyboard() {
         this.allowShowingOnTopOfKeyboard = true;
@@ -1511,6 +1554,10 @@ public class ItemOptions {
 
     public void setupSelectors() {
         if (layout == null) return;
+        if (ExteraConfig.getSkyTheme()) {
+            styleSkyMenuItems();
+            return;
+        }
 
         for (int j = 0; j < layout.getChildCount(); ++j) {
             View child = j == layout.getChildCount() - 1 ? lastLayout : layout.getChildAt(j);

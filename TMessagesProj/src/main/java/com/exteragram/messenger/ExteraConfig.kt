@@ -459,6 +459,8 @@ var skySway by BooleanPref(false)
 var skyAntiBurnIn by BooleanPref(false)
 var skyUiStyle by IntegerPref(0)
 var skyAvatarShape by IntegerPref(0)
+var skyBubbleRadius by IntegerPref(22)
+var skyAvatarCorners by IntegerPref(8)
 
 fun init() {
     loadConfig()

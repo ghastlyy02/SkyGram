@@ -40,11 +40,11 @@ public final class SkyPalette {
     };
 
     private static final int[] BACKGROUNDS = {
-            0xFFF2F8FE,
-            0xFFF0F7F8,
-            0xFFF1F5FD,
-            0xFFEEF2F7,
-            0xFFF6F3FD
+            0xFFEBF4FD,
+            0xFFEBF4FD,
+            0xFFEBF4FD,
+            0xFFEBF4FD,
+            0xFFEBF4FD
     };
 
     private static final int[] CONTAINERS = {
@@ -56,16 +56,18 @@ public final class SkyPalette {
     };
 
     private static final int[] CONTAINERS_LOW = {
-            0xFFE7F2FC,
-            0xFFE3F2F2,
-            0xFFE6EEFF,
-            0xFFE2EAF4,
-            0xFFEAE3FF
+            0xFFE4F0FC,
+            0xFFE4F0FC,
+            0xFFE4F0FC,
+            0xFFE4F0FC,
+            0xFFE4F0FC
     };
 
     private static final int DARK_SURFACE = 0xFF0D151E;
-    private static final int DARK_CONTAINER = 0xFF162230;
-    private static final int DARK_CONTAINER_HIGH = 0xFF1C2B3D;
+    private static final int DARK_CONTAINER = 0xFF14202D;
+    private static final int DARK_CONTAINER_HIGH = 0xFF1C3146;
+    private static final int DARK_NESTED_PILL = 0xFF1E2E40;
+    private static final int DARK_PINNED_CARD = 0xFF1C3146;
     private static final int DARK_PILL = 0xFF1B3B5A;
     private static final int DARK_BURN_IN_SURFACE = 0xFF000000;
     private static final int DARK_BURN_IN_CONTAINER = 0xFF0E141B;
@@ -73,10 +75,10 @@ public final class SkyPalette {
 
     private static final int[] PILLS = {
             0xFFCBE6FF,
-            0xFFBFE9EC,
-            0xFFCFE0FF,
-            0xFFC9D8EC,
-            0xFFE7DDFF
+            0xFFCBE6FF,
+            0xFFCBE6FF,
+            0xFFCBE6FF,
+            0xFFCBE6FF
     };
 
     private static final int[] HERO_STARTS = {
@@ -149,7 +151,7 @@ public final class SkyPalette {
     /** Secondary tonal card (surfaceContainerLow): #E7F2FC light / #1C2B3D dark. */
     public static int getSurfaceContainerLow() {
         if (isDark()) {
-            return burnIn() ? DARK_BURN_IN_CONTAINER_HIGH : DARK_CONTAINER_HIGH;
+            return burnIn() ? DARK_BURN_IN_CONTAINER_HIGH : DARK_NESTED_PILL;
         }
         return CONTAINERS_LOW[getCurrentIndex()];
     }
@@ -160,6 +162,28 @@ public final class SkyPalette {
             return burnIn() ? DARK_BURN_IN_CONTAINER_HIGH : DARK_CONTAINER_HIGH;
         }
         return CONTAINERS_LOW[getCurrentIndex()];
+    }
+
+    /** Nested pill inside a card: #E4F0FC light / #1E2E40 dark. */
+    public static int getNestedPill() {
+        return getSurfaceContainerLow();
+    }
+
+    /** Pinned chat card: pastel accent tint light / #1C3146 dark. */
+    public static int getPinnedCard() {
+        if (isDark()) {
+            return DARK_PINNED_CARD;
+        }
+        return ColorUtils.blendARGB(0xFFFFFFFF, getAccent(), 0.11f);
+    }
+
+    /** Active folder / tab pill: #CBE6FF light / #1B3B5A dark. */
+    public static int getActivePill() {
+        return getPill();
+    }
+
+    public static int getOnActivePill() {
+        return getOnSecondaryContainer();
     }
 
     public static int getAccent() {
@@ -197,17 +221,21 @@ public final class SkyPalette {
         return isDark() ? 0xFF082740 : 0xFFFFFFFF;
     }
 
+    public static int getOnAccent() {
+        return getOnPrimary();
+    }
+
     public static int getOnSurface() {
         return isDark() ? 0xFFE6F1FC : 0xFF0E1C2A;
     }
 
     public static int getOnSurfaceVariant() {
-        return isDark() ? 0xFF8DA4BA : 0xFF4B637A;
+        return isDark() ? 0xFF8DA4BA : 0xFF486076;
     }
 
     /** Incoming bubble surface. */
     public static int getInBubble() {
-        return isDark() ? 0xFF1C2B3D : 0xFFFFFFFF;
+        return isDark() ? DARK_CONTAINER : 0xFFFFFFFF;
     }
 
     /** Quoted / reply preview panel background inside a bubble. */
@@ -253,11 +281,11 @@ public final class SkyPalette {
     }
 
     public static int getTextPrimary() {
-        return isDark() ? 0xFFE3EDF7 : 0xFF1A1C1E;
+        return getOnSurface();
     }
 
     public static int getTextSecondary() {
-        return isDark() ? 0xFF9DB2C8 : 0xFF5F6B7A;
+        return getOnSurfaceVariant();
     }
 
     public static int getOutline() {
@@ -268,9 +296,13 @@ public final class SkyPalette {
         return NAME_RES[Math.max(0, Math.min(COUNT - 1, index))];
     }
 
-    /** Message bubble corner radius: soft 22dp Material 3 Expressive bubbles in SkyGram. */
+    /** Message bubble corner radius: soft Material 3 Expressive bubbles in SkyGram (default 22dp). */
     public static int getBubbleRadius() {
-        return ExteraConfig.getSkyTheme() ? 22 : SharedConfig.bubbleRadius;
+        if (ExteraConfig.getSkyTheme()) {
+            final int radius = ExteraConfig.getSkyBubbleRadius();
+            return radius <= 0 ? 22 : Math.max(8, Math.min(28, radius));
+        }
+        return SharedConfig.bubbleRadius;
     }
 
     /** Small corner of the bubble tail-side (near corner). */
@@ -299,8 +331,10 @@ public final class SkyPalette {
         colors.put(Theme.key_windowBackgroundGray, background);
         colors.put(Theme.key_dialogBackgroundGray, background);
         if (dark) {
-            colors.put(Theme.key_dialogBackground, DARK_CONTAINER_HIGH);
+            colors.put(Theme.key_dialogBackground, burnIn() ? DARK_BURN_IN_CONTAINER : DARK_CONTAINER);
             colors.put(Theme.key_windowBackgroundGrayShadow, 0xFF000000);
+        } else {
+            colors.put(Theme.key_dialogBackground, CONTAINERS[index]);
         }
         colors.put(Theme.key_windowBackgroundWhiteBlackText, onSurface);
         colors.put(Theme.key_windowBackgroundWhiteGrayText, onSurfaceVariant);

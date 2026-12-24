@@ -25,6 +25,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.utils.ui.material.SwitchUiHelper;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -35,6 +36,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.Switch;
 
 public class TextCheckCell2 extends FrameLayout {
@@ -77,7 +79,9 @@ public class TextCheckCell2 extends FrameLayout {
                 @Override
                 protected void onDraw(Canvas canvas) {
                     super.onDraw(canvas);
-                    canvas.drawLine(0, dp(14), 0, getMeasuredHeight()- dp(14), getDividerPaint());
+                    if (!ExteraConfig.getSkyTheme()) {
+                        canvas.drawLine(0, dp(14), 0, getMeasuredHeight()- dp(14), getDividerPaint());
+                    }
                 }
             };
             //checkBoxClickArea.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
@@ -131,6 +135,9 @@ public class TextCheckCell2 extends FrameLayout {
         addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
 
         setClipChildren(false);
+        if (ExteraConfig.getSkyTheme()) {
+            SkySpringTouch.attach(this);
+        }
     }
 
     @Override
@@ -138,7 +145,7 @@ public class TextCheckCell2 extends FrameLayout {
         if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(valueTextView.getVisibility() == VISIBLE ? 64 : 50) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(valueTextView.getVisibility() == VISIBLE ? 64 : 50) + (needDivider && !ExteraConfig.getSkyTheme() ? 1 : 0), MeasureSpec.EXACTLY));
         }
     }
 
@@ -162,20 +169,20 @@ public class TextCheckCell2 extends FrameLayout {
         textView.setText(text);
         isMultiline = false;
         checkBox.setChecked(checked, animated);
-        needDivider = divider;
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
         valueTextView.setVisibility(GONE);
         LayoutParams layoutParams = (LayoutParams) textView.getLayoutParams();
         layoutParams.height = LayoutParams.MATCH_PARENT;
         layoutParams.topMargin = 0;
         textView.setLayoutParams(layoutParams);
-        setWillNotDraw(!divider);
+        setWillNotDraw(!needDivider);
     }
 
     public void setTextAndValueAndCheck(CharSequence text, CharSequence value, boolean checked, boolean multiline, boolean divider) {
         textView.setText(text);
         valueTextView.setText(value);
         checkBox.setChecked(checked, false);
-        needDivider = divider;
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
         valueTextView.setVisibility(VISIBLE);
         isMultiline = multiline;
         if (multiline) {
@@ -195,7 +202,7 @@ public class TextCheckCell2 extends FrameLayout {
         layoutParams.height = LayoutParams.WRAP_CONTENT;
         layoutParams.topMargin = dp(10);
         textView.setLayoutParams(layoutParams);
-        setWillNotDraw(!divider);
+        setWillNotDraw(!needDivider);
     }
 
     @Override
@@ -303,7 +310,7 @@ public class TextCheckCell2 extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             canvas.drawLine(LocaleController.isRTL ? 0 : dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? dp(20) : 0), getMeasuredHeight() - 1, getDividerPaint());
         }
     }

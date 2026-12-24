@@ -53,6 +53,7 @@ import org.telegram.ui.Components.CheckBoxSquare;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 
 public class CheckBoxCell extends FrameLayout {
 
@@ -104,6 +105,9 @@ public class CheckBoxCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
         this.currentType = type;
         this.textAnimated = textAnimated;
+        if (ExteraConfig.getSkyTheme()) {
+            SkySpringTouch.attach(this);
+        }
 
         if (textAnimated) {
             animatedTextView = new AnimatedTextView(context) {
@@ -335,7 +339,7 @@ public class CheckBoxCell extends FrameLayout {
         } else if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider ? 1 : 0));
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider && !ExteraConfig.getSkyTheme() ? 1 : 0));
 
             int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - dp(isCheckboxRound() ? 60 : 34);
             if (textAnimated) {
@@ -420,8 +424,8 @@ public class CheckBoxCell extends FrameLayout {
             valueTextView.setText("");
             valueTextView.setVisibility(GONE);
         }
-        needDivider = divider;
-        setWillNotDraw(!divider);
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
+        setWillNotDraw(!needDivider);
     }
 
     public void setText(CharSequence text, String value, boolean animated) {
@@ -485,8 +489,8 @@ public class CheckBoxCell extends FrameLayout {
     }
 
     public void setNeedDivider(boolean needDivider) {
-        this.needDivider = needDivider;
-        setWillNotDraw(!needDivider);
+        this.needDivider = ExteraConfig.getSkyTheme() ? false : needDivider;
+        setWillNotDraw(!this.needDivider);
     }
 
     public void setMultiline(boolean value) {
@@ -583,7 +587,7 @@ public class CheckBoxCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             int offset = dp(isCheckboxRound() ? 60 : 20) + (int) Math.abs(textView.getTranslationX());
             if (currentType == TYPE_CHECK_BOX_USER) {
                 offset += dp(39);

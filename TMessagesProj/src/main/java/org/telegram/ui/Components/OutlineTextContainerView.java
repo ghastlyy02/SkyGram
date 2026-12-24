@@ -16,6 +16,8 @@ import androidx.core.graphics.ColorUtils;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
@@ -85,6 +87,12 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
     private EditText attachedEditText;
     private boolean forceUseCenter, forceUseCenter2, forceForceUseCenter;
     private boolean useDefaultColor;
+    private boolean skyFlat;
+
+    public void setSkyFlat(boolean flat) {
+        this.skyFlat = flat;
+        invalidate();
+    }
 
     private final Theme.ResourcesProvider resourcesProvider;
 
@@ -223,6 +231,9 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (skyFlat && ExteraConfig.getSkyTheme()) {
+            return;
+        }
         super.onDraw(canvas);
         applyThemeColorsOnDraw();
 

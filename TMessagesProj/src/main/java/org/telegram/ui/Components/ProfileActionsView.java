@@ -506,6 +506,21 @@ public class ProfileActionsView extends View {
             }
             final float alpha = action.getAlpha() * containerAlpha;
             final float r = action.containerRadius;
+            final boolean skyDanger = skyTonal && action.key == KEY_LEAVE;
+            final boolean skyPrimary = skyTonal && action.key == KEY_MESSAGE;
+            final int skyContainer = skyDanger
+                    ? 0xFF8C2323
+                    : skyPrimary ? SkyPalette.getAccent() : SkyPalette.getSurfaceContainerHigh();
+            final int skyContent = skyDanger
+                    ? Color.WHITE
+                    : skyPrimary ? SkyPalette.getOnAccent() : SkyPalette.getAccent();
+            final int skyLabel = skyDanger
+                    ? Color.WHITE
+                    : skyPrimary ? SkyPalette.getOnAccent() : SkyPalette.getTextPrimary();
+            final int itemContainerColor = skyTonal ? skyContainer : containerColor;
+            final int itemStateLayerColor = skyTonal
+                    ? ProfileUiHelper.getStateLayerColor(skyContent)
+                    : stateLayerColor;
 
             if (glassFactory != null && !skyTonal) {
                 Arrays.fill(radii, action.containerRadiusInView);
@@ -514,9 +529,23 @@ public class ProfileActionsView extends View {
             canvas.save();
             canvas.concat(action.layoutMatrix);
             if (glassFactory == null || skyTonal) {
-                containerPaint.setColor(containerColor);
-                containerPaint.setAlpha((int) (Color.alpha(containerColor) * alpha * (drawGradient ? 0.1f : 1f)));
-                canvas.drawRoundRect(action.container, r, r, containerPaint);
+                containerPaint.setColor(itemContainerColor);
+                containerPaint.setAlpha((int) (Color.alpha(itemContainerColor) * alpha * (drawGradient ? 0.1f : 1f)));
+                pathTmp.rewind();
+                if (skyTonal) {
+                    final float outer = ProfileUiHelper.getSkyOuterCornerRadius();
+                    final float inner = ProfileUiHelper.getSkyInnerCornerRadius();
+                    final boolean first = i == 0;
+                    final boolean last = i == c - 1;
+                    radii[0] = radii[1] = first ? outer : inner;
+                    radii[2] = radii[3] = last ? outer : inner;
+                    radii[4] = radii[5] = last ? outer : inner;
+                    radii[6] = radii[7] = first ? outer : inner;
+                    pathTmp.addRoundRect(action.container, radii, Path.Direction.CW);
+                    canvas.drawPath(pathTmp, containerPaint);
+                } else {
+                    canvas.drawRoundRect(action.container, r, r, containerPaint);
+                }
                 if (drawGradient) {
                     final int wasAlpha = shaderPaint.getAlpha();
                     shaderPaint.setAlpha((int) (alpha * wasAlpha));
@@ -531,9 +560,21 @@ public class ProfileActionsView extends View {
                 containerPaint.setAlpha((int) (Color.alpha(monetContainerColor) * alpha * (1f - useFilledWhiteIcon)));
                 canvas.drawRoundRect(action.container, r, r, containerPaint);
             }
-            action.updateRippleColor(stateLayerColor);
+            action.updateRippleColor(itemStateLayerColor);
             pathTmp.rewind();
-            pathTmp.addRoundRect(action.container, r, r, Path.Direction.CCW);
+            if (skyTonal) {
+                final float outer = ProfileUiHelper.getSkyOuterCornerRadius();
+                final float inner = ProfileUiHelper.getSkyInnerCornerRadius();
+                final boolean first = i == 0;
+                final boolean last = i == c - 1;
+                radii[0] = radii[1] = first ? outer : inner;
+                radii[2] = radii[3] = last ? outer : inner;
+                radii[4] = radii[5] = last ? outer : inner;
+                radii[6] = radii[7] = first ? outer : inner;
+                pathTmp.addRoundRect(action.container, radii, Path.Direction.CCW);
+            } else {
+                pathTmp.addRoundRect(action.container, r, r, Path.Direction.CCW);
+            }
             canvas.clipPath(pathTmp);
             action.rippleDrawable.setBounds(
                     (int) action.container.left,
@@ -543,6 +584,10 @@ public class ProfileActionsView extends View {
             );
             action.rippleDrawable.draw(canvas);
             canvas.restore();
+            if (skyTonal) {
+                action.skyContentColor = skyContent;
+                action.skyLabelColor = skyLabel;
+            }
         }
 
         hideUnusedGlass();
@@ -552,13 +597,20 @@ public class ProfileActionsView extends View {
             return;
         }
         final float labelAlpha = ProfileUiHelper.getLabelAlpha(fraction);
-        updateColorFilter(contentColor);
+        if (!skyTonal) {
+            updateColorFilter(contentColor);
+        }
         for (int i = 0; i < c; i++) {
             Action action = actions.get(i);
             if (action.isDeleted) {
                 continue;
             }
             final float alpha = action.getAlpha();
+            final int itemContentColor = skyTonal ? action.skyContentColor : contentColor;
+            final int itemLabelColor = skyTonal ? action.skyLabelColor : labelColor;
+            if (skyTonal) {
+                updateColorFilter(itemContentColor);
+            }
 
             canvas.save();
             canvas.concat(action.layoutMatrix);
@@ -569,13 +621,13 @@ public class ProfileActionsView extends View {
                 final float labelTop = action.container.bottom + action.labelTopOffset;
                 canvas.save();
                 canvas.scale(action.textScale, action.textScale, cx, labelTop);
-                action.text.draw(canvas, cx - action.text.getWidth() / 2f, labelTop + action.text.getHeight() / 2f, labelColor, labelAlpha * alpha);
+                action.text.draw(canvas, cx - action.text.getWidth() / 2f, labelTop + action.text.getHeight() / 2f, itemLabelColor, labelAlpha * alpha);
                 canvas.restore();
             }
             drawActionIcons(canvas, action, iconAlpha * alpha, useFilledWhiteIcon);
             canvas.restore();
 
-            drawLoading(canvas, action, iconAlpha * alpha, contentColor);
+            drawLoading(canvas, action, iconAlpha * alpha, itemContentColor);
         }
     }
 
@@ -1299,6 +1351,8 @@ public class ProfileActionsView extends View {
         private SpringAnimation pressSpring;
         private float pressProgress;
         private int rippleColor;
+        int skyContentColor = SkyPalette.getAccent();
+        int skyLabelColor = SkyPalette.getTextPrimary();
 
         public void setBounds(int l, int t, int r, int b) {
             bounds.set(l, t, r, b);

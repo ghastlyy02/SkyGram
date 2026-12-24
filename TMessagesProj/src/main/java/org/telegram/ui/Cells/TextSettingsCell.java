@@ -25,9 +25,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -36,6 +39,8 @@ import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RLottieImageView;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 
 import java.util.ArrayList;
 
@@ -45,6 +50,7 @@ public class TextSettingsCell extends FrameLayout {
     private TextView textView;
     private AnimatedTextView valueTextView;
     private ImageView imageView;
+    private SkyMorphBadgeDrawable skyMorphBadge;
     private boolean imageViewIsColorful;
     private BackupImageView valueBackupImageView;
     private ImageView valueImageView;
@@ -108,6 +114,9 @@ public class TextSettingsCell extends FrameLayout {
         valueImageView.setVisibility(INVISIBLE);
         ThemeBind.colorFilter(valueImageView, Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         addView(valueImageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, padding, 0, padding, 0));
+        if (ExteraConfig.getSkyTheme()) {
+            SkySpringTouch.attach(this);
+        }
     }
 
     public ImageView getValueImageView() {
@@ -122,7 +131,7 @@ public class TextSettingsCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider && !ExteraConfig.getSkyTheme() ? 1 : 0));
 
         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
         int width = betterLayout ? availableWidth : availableWidth / 2;
@@ -199,8 +208,8 @@ public class TextSettingsCell extends FrameLayout {
         textView.setText(text);
         valueTextView.setVisibility(INVISIBLE);
         valueImageView.setVisibility(INVISIBLE);
-        needDivider = divider;
-        setWillNotDraw(!divider);
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
+        setWillNotDraw(!needDivider);
     }
 
     public void setTextAndValue(CharSequence text, CharSequence value, boolean divider) {
@@ -216,8 +225,8 @@ public class TextSettingsCell extends FrameLayout {
         } else {
             valueTextView.setVisibility(INVISIBLE);
         }
-        needDivider = divider;
-        setWillNotDraw(!divider);
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
+        setWillNotDraw(!needDivider);
         requestLayout();
     }
 
@@ -230,8 +239,8 @@ public class TextSettingsCell extends FrameLayout {
         } else {
             valueImageView.setVisibility(INVISIBLE);
         }
-        needDivider = divider;
-        setWillNotDraw(!divider);
+        needDivider = ExteraConfig.getSkyTheme() ? false : divider;
+        setWillNotDraw(!needDivider);
     }
 
     public void setValue(CharSequence value, boolean animated) {
@@ -247,6 +256,21 @@ public class TextSettingsCell extends FrameLayout {
                 params.rightMargin = AndroidUtilities.dp(this.padding);
             } else {
                 params.leftMargin = AndroidUtilities.dp(this.padding);
+            }
+        } else if (ExteraConfig.getSkyTheme()) {
+            if (skyMorphBadge == null) {
+                skyMorphBadge = new SkyMorphBadgeDrawable();
+                skyMorphBadge.setDrawBorder(false);
+            }
+            skyMorphBadge.setColor(SkyPalette.getPill());
+            imageView.setBackground(skyMorphBadge);
+            imageView.setImageResource(resId);
+            imageView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+            imageView.setVisibility(VISIBLE);
+            if (LocaleController.isRTL) {
+                params.rightMargin = AndroidUtilities.dp(58);
+            } else {
+                params.leftMargin = AndroidUtilities.dp(58);
             }
         } else {
             imageView.setImageResource(resId);
@@ -270,6 +294,21 @@ public class TextSettingsCell extends FrameLayout {
                 params.rightMargin = AndroidUtilities.dp(this.padding);
             } else {
                 params.leftMargin = AndroidUtilities.dp(this.padding);
+            }
+        } else if (ExteraConfig.getSkyTheme()) {
+            if (skyMorphBadge == null) {
+                skyMorphBadge = new SkyMorphBadgeDrawable();
+                skyMorphBadge.setDrawBorder(false);
+            }
+            skyMorphBadge.setColor(SkyPalette.getPill());
+            imageView.setBackground(skyMorphBadge);
+            imageView.setImageResource(resId);
+            imageView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+            imageView.setVisibility(VISIBLE);
+            if (LocaleController.isRTL) {
+                params.rightMargin = AndroidUtilities.dp(58);
+            } else {
+                params.leftMargin = AndroidUtilities.dp(58);
             }
         } else {
             imageView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(8), color));
@@ -367,9 +406,17 @@ public class TextSettingsCell extends FrameLayout {
         valueTextView.setAlpha((1f - drawLoadingProgress) * (isEnabled() || !canDisable ? 1f : 0.5f));
         super.dispatchDraw(canvas);
 
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             int offset = AndroidUtilities.dp(imageView.getVisibility() == View.VISIBLE ? 58 : 20);
             canvas.drawLine(LocaleController.isRTL ? 0 : offset, getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? offset : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+        }
+    }
+
+    @Override
+    public void setPressed(boolean pressed) {
+        super.setPressed(pressed);
+        if (skyMorphBadge != null && ExteraConfig.getSkyTheme()) {
+            skyMorphBadge.animatePress(pressed);
         }
     }
 

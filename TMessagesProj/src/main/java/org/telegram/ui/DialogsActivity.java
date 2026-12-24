@@ -46,6 +46,8 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -92,6 +94,9 @@ import androidx.core.graphics.Insets;
 import androidx.core.math.MathUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
@@ -1794,11 +1799,114 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean animateSwitchingSelector;
         UserListPoller poller;
         public int additionalPadding;
+        private float skyDownY;
+        private float skyOverscrollPull;
+        private SpringAnimation skyOverscrollSpring;
+        private ValueAnimator skyBlurAnimator;
 
         public DialogsRecyclerView(Context context, ViewPage page) {
             super(context);
             parentPage = page;
             additionalClipBottom = dp(200);
+        }
+
+        private void skySpringBack() {
+            if (skyOverscrollSpring != null) {
+                skyOverscrollSpring.cancel();
+                skyOverscrollSpring = null;
+            }
+            if (getTranslationY() == 0f) {
+                return;
+            }
+            SpringForce force = new SpringForce(0f)
+                    .setDampingRatio(0.72f)
+                    .setStiffness(380f);
+            SpringAnimation spring = new SpringAnimation(this, DynamicAnimation.TRANSLATION_Y, 0f);
+            spring.setSpring(force);
+            spring.addEndListener((animation, canceled, value, velocity) -> {
+                if (!canceled && skyOverscrollSpring == animation) {
+                    setTranslationY(0f);
+                    skyOverscrollSpring = null;
+                }
+            });
+            skyOverscrollSpring = spring;
+            spring.start();
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (ExteraConfig.getSkyTheme()) {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        skyDownY = ev.getY();
+                        skyOverscrollPull = 0f;
+                        break;
+                    case MotionEvent.ACTION_MOVE: {
+                        final float dy = ev.getY() - skyDownY;
+                        skyDownY = ev.getY();
+                        if (Math.abs(dy) < 0.01f) {
+                            break;
+                        }
+                        if (dy > 0f && !canScrollVertically(-1)) {
+                            skyOverscrollPull = Math.max(0f, skyOverscrollPull + dy);
+                            final float pull = Math.min(dp(44), skyOverscrollPull * 0.35f);
+                            if (skyOverscrollSpring != null) {
+                                skyOverscrollSpring.cancel();
+                                skyOverscrollSpring = null;
+                            }
+                            setTranslationY(pull);
+                        } else if (dy < 0f && !canScrollVertically(1)) {
+                            skyOverscrollPull = Math.min(0f, skyOverscrollPull + dy);
+                            final float pull = Math.max(-dp(44), skyOverscrollPull * 0.35f);
+                            if (skyOverscrollSpring != null) {
+                                skyOverscrollSpring.cancel();
+                                skyOverscrollSpring = null;
+                            }
+                            setTranslationY(pull);
+                        } else {
+                            skyOverscrollPull = 0f;
+                        }
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        skyOverscrollPull = 0f;
+                        skySpringBack();
+                        break;
+                    default:
+                        break;
+                }
+            }
+            return super.dispatchTouchEvent(ev);
+        }
+
+        public void skyTriggerFlingBlur(int dy) {
+            if (!ExteraConfig.getSkyTheme() || Build.VERSION.SDK_INT < 31) {
+                return;
+            }
+            if (Math.abs(dy) < dp(22) || skyBlurAnimator != null && skyBlurAnimator.isRunning()) {
+                return;
+            }
+            ValueAnimator animator = ValueAnimator.ofFloat(0f, 6f);
+            animator.setDuration(240L);
+            animator.addUpdateListener(a -> {
+                if (skyBlurAnimator == a) {
+                    final float radius = (float) a.getAnimatedValue();
+                    setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+                }
+            });
+            skyBlurAnimator = animator;
+            animator.start();
+        }
+
+        public void skyResetFlingBlur() {
+            if (skyBlurAnimator != null) {
+                skyBlurAnimator.cancel();
+                skyBlurAnimator = null;
+            }
+            if (ExteraConfig.getSkyTheme() && Build.VERSION.SDK_INT >= 31) {
+                setRenderEffect(null);
+            }
         }
 
         @Override
@@ -2589,6 +2697,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return 0;
             }
             return super.convertToAbsoluteDirection(flags, layoutDirection);
+        }
+
+        @Override
+        public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder,
+                                float dX, float dY, int actionState, boolean isCurrentlyActive) {
+            if (ExteraConfig.getSkyTheme() && actionState == ItemTouchHelper.ACTION_STATE_SWIPE) {
+                if (isCurrentlyActive) {
+                    super.onChildDraw(c, recyclerView, viewHolder, dX * 0.65f, dY, actionState, true);
+                } else if (viewHolder.itemView instanceof DialogCell) {
+                    ((DialogCell) viewHolder.itemView).startSkySwipeReturnSpring();
+                }
+                return;
+            }
+            super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
         }
 
         @Override
@@ -4788,6 +4910,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                     }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        if (ExteraConfig.getSkyTheme()) {
+                            viewPage.listView.skyResetFlingBlur();
+                        }
                         wasManualScroll = false;
                         disableActionBarScrolling = false;
                         if (waitingForScrollFinished) {
@@ -4804,6 +4929,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                    if (ExteraConfig.getSkyTheme() && recyclerView instanceof DialogsRecyclerView) {
+                        ((DialogsRecyclerView) recyclerView).skyTriggerFlingBlur(dy);
+                    }
                     if (contentView != null) {
                         contentView.updateBlurContent();
                     }

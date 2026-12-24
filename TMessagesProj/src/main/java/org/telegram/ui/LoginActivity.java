@@ -162,6 +162,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.INavigationLayout;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -198,6 +199,9 @@ import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SimpleThemeDescription;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkyRoundedDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.SlideView;
 import org.telegram.ui.Components.TextStyleSpan;
 import org.telegram.ui.Components.TextViewSwitcher;
@@ -360,6 +364,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private AnimatorSet doneItemAnimation;
     private TransformableLoginButtonView floatingButtonIcon;
     private FragmentFloatingButton floatingButton;
+    private TextView skyDoneText;
     private VerticalPositionAutoAnimator floatingAutoAnimator;
     private int progressRequestId;
     private boolean[] doneButtonVisible = new boolean[] {true, false};
@@ -817,7 +822,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         proxyButtonView.setContentDescription(getString(R.string.AccDescrMoreOptions));
         proxyButtonView.setPadding(padding, padding, padding, padding);
         proxyButtonView.setAlpha(1f);
-        proxyButtonView.setVisibility(View.VISIBLE);
+        proxyButtonView.setVisibility(ExteraConfig.getSkyTheme() ? View.GONE : View.VISIBLE);
         sizeNotifierFrameLayout.addView(proxyButtonView, LayoutHelper.createFrame(32, 32, Gravity.RIGHT | Gravity.TOP, 16, 16, 16, 16));
 
         radialProgressView = new RadialProgressView(context);
@@ -831,9 +836,37 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         floatingButtonIcon.setTransformType(TransformableLoginButtonView.TRANSFORM_OPEN_ARROW);
         floatingButtonIcon.setProgress(1f);
         floatingButtonIcon.setDrawBackground(false);
-        floatingButton.setContentDescription(getString(R.string.Done));
+        floatingButton.setContentDescription(ExteraConfig.getSkyTheme() ? getString(R.string.SkyGramLoginNext) : getString(R.string.Done));
         floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
         floatingButton.addAdditionalView(floatingButtonIcon);
+        if (ExteraConfig.getSkyTheme()) {
+            ViewGroup.LayoutParams flp = floatingButton.getLayoutParams();
+            if (flp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) flp;
+                lp.width = dp(148);
+                lp.height = dp(56);
+                lp.leftMargin = 0;
+                lp.rightMargin = dp(16);
+            }
+            ViewGroup.LayoutParams rawIlp = floatingButtonIcon.getLayoutParams();
+            if (rawIlp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams ilp = (FrameLayout.LayoutParams) rawIlp;
+                ilp.width = dp(22);
+                ilp.height = dp(22);
+                ilp.gravity = Gravity.LEFT | Gravity.CENTER_VERTICAL;
+                ilp.leftMargin = dp(20);
+                ilp.rightMargin = 0;
+                floatingButtonIcon.setLayoutParams(ilp);
+            }
+            skyDoneText = new TextView(context);
+            skyDoneText.setText(getString(R.string.SkyGramLoginNext));
+            skyDoneText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+            skyDoneText.setTypeface(AndroidUtilities.bold());
+            skyDoneText.setTextColor(SkyPalette.getOnAccent());
+            skyDoneText.setGravity(Gravity.CENTER);
+            floatingButton.addView(skyDoneText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
+            floatingButton.addAdditionalView(skyDoneText);
+        }
 
         if (savedInstanceState != null) {
             restoringState = true;
@@ -1608,7 +1641,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             final SlideView newView = views[page];
             currentViewNum = page;
             backButtonView.setVisibility(newView.needBackButton() || newAccount ? View.VISIBLE : View.GONE);
-            proxyButtonView.setVisibility(currentViewNum == VIEW_PHONE_INPUT ? View.VISIBLE : View.GONE);
+            proxyButtonView.setVisibility(!ExteraConfig.getSkyTheme() && currentViewNum == VIEW_PHONE_INPUT ? View.VISIBLE : View.GONE);
 
             newView.setParams(params, false);
             setParentActivityTitle(newView.getHeaderName());
@@ -1642,7 +1675,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setCustomKeyboardVisible(newView.hasCustomKeyboard(), true);
         } else {
             backButtonView.setVisibility(views[page].needBackButton() || newAccount ? View.VISIBLE : View.GONE);
-            proxyButtonView.setVisibility(page == VIEW_PHONE_INPUT ? View.VISIBLE : View.GONE);
+            proxyButtonView.setVisibility(!ExteraConfig.getSkyTheme() && page == VIEW_PHONE_INPUT ? View.VISIBLE : View.GONE);
             views[currentViewNum].setVisibility(View.GONE);
             views[currentViewNum].onHide();
             currentViewNum = page;
@@ -1904,6 +1937,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private int chevronRightFilterColor, chevronRightSelectorColor;
         private CheckBoxCell syncContactsBox;
         private CheckBoxCell testBackendCheckBox;
+        private FrameLayout skyInputCard;
+        private SkyRoundedDrawable skyCardBg;
+        private SkyRoundedDrawable skyPhoneBg;
+        private SkyMorphBadgeDrawable skyBadge;
+        private LinearLayout skyBadgeRow;
+        private TextView skyBadgeText;
+        private LinearLayout skyProxyButton;
+        private LinearLayout skyQrButton;
+        private SkyRoundedDrawable skyProxyBg;
+        private SkyRoundedDrawable skyQrBg;
+        private TextView skyProxyText;
+        private TextView skyQrText;
 
         @CountryState
         private int countryState = COUNTRY_STATE_NOT_SET_OR_VALID;
@@ -1954,6 +1999,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER);
+            final boolean sky = ExteraConfig.getSkyTheme();
 
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
@@ -1991,6 +2037,56 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             subtitleView.setLineSpacing(dp(2), 1.0f);
             addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));
 
+            if (sky) {
+                titleView.setText(getString(R.string.exteraAppName));
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 31f);
+                titleView.setTextColor(SkyPalette.getAccent());
+                titleView.setPadding(0, dp(2), 0, dp(2));
+                subtitleView.setTextColor(SkyPalette.getTextSecondary());
+                subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+
+                skyBadgeRow = new LinearLayout(context);
+                skyBadgeRow.setOrientation(LinearLayout.HORIZONTAL);
+                skyBadgeRow.setGravity(Gravity.CENTER_VERTICAL);
+                skyBadgeRow.setBackground(new SkyRoundedDrawable(SkyPalette.getPill(), 20f));
+                skyBadgeRow.setPadding(dp(6), dp(4), dp(14), dp(4));
+                skyBadgeRow.setClickable(true);
+                skyBadgeRow.setFocusable(true);
+                SkySpringTouch.attach(skyBadgeRow);
+
+                FrameLayout badgeWrap = new FrameLayout(context);
+                skyBadge = new SkyMorphBadgeDrawable();
+                skyBadge.setColor(SkyPalette.getActivePill());
+                badgeWrap.setBackground(skyBadge);
+                ImageView badgeIcon = new ImageView(context);
+                badgeIcon.setScaleType(ImageView.ScaleType.CENTER);
+                badgeIcon.setImageResource(R.drawable.outline_header_lock_24);
+                badgeIcon.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+                badgeWrap.addView(badgeIcon, LayoutHelper.createFrame(19, 19, Gravity.CENTER));
+                skyBadgeRow.addView(badgeWrap, LayoutHelper.createLinear(36, 36));
+                skyBadgeText = new TextView(context);
+                skyBadgeText.setText(getString(R.string.SkyGramLoginSignIn));
+                skyBadgeText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+                skyBadgeText.setTypeface(AndroidUtilities.bold());
+                skyBadgeText.setTextColor(SkyPalette.getAccent());
+                skyBadgeText.setSingleLine(true);
+                LinearLayout.LayoutParams badgeTextLp = new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+                badgeTextLp.leftMargin = dp(8);
+                skyBadgeRow.addView(skyBadgeText, badgeTextLp);
+                final boolean[] skyBadgeCookie = {false};
+                skyBadgeRow.setOnClickListener(v -> {
+                    skyBadgeCookie[0] = !skyBadgeCookie[0];
+                    skyBadge.animateTo(skyBadgeCookie[0], true);
+                });
+                addView(skyBadgeRow, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 10, 0, 0));
+
+                skyCardBg = new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 28f);
+                skyInputCard = new FrameLayout(context);
+                skyInputCard.setBackground(skyCardBg);
+                skyInputCard.setPadding(dp(10), dp(10), dp(10), dp(10));
+                addView(skyInputCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 16, 16, 10));
+            }
+
             countryButton = new TextViewSwitcher(context);
             countryButton.setFactory(() -> {
                 TextView tv = new TextView(context);
@@ -2025,7 +2121,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             countryOutlineView.setFocusable(true);
             countryOutlineView.setContentDescription(getString(R.string.Country));
             countryOutlineView.setOnFocusChangeListener((v, hasFocus) -> countryOutlineView.animateSelection(hasFocus ? 1 : 0));
-            addView(countryOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 24, 16, 14));
+            if (sky) {
+                countryOutlineView.setSkyFlat(true);
+                countryOutlineView.setPadding(0, 0, 0, 0);
+                skyInputCard.addView(countryOutlineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48));
+            } else {
+                addView(countryOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 24, 16, 14));
+            }
             countryOutlineView.setOnClickListener(view -> {
                 CountrySelectActivity fragment = new CountrySelectActivity(true, countriesArray);
                 fragment.setCountrySelectActivityDelegate((country) -> {
@@ -2043,9 +2145,20 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             phoneOutlineView = new OutlineTextContainerView(context);
             phoneOutlineView.setClipChildren(false);
             phoneOutlineView.setClipToPadding(false);
-            phoneOutlineView.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.CENTER_VERTICAL, 16, 8, 16, 8));
             phoneOutlineView.setText(getString(R.string.PhoneNumber));
-            addView(phoneOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 8, 16, 8));
+            if (sky) {
+                phoneOutlineView.setSkyFlat(true);
+                phoneOutlineView.setPadding(0, 0, 0, 0);
+                skyPhoneBg = new SkyRoundedDrawable(SkyPalette.getNestedPill(), 16f);
+                phoneOutlineView.setBackground(skyPhoneBg);
+                phoneOutlineView.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.CENTER_VERTICAL, 16, 0, 16, 0));
+                FrameLayout.LayoutParams phoneLp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 54);
+                phoneLp.topMargin = dp(6);
+                skyInputCard.addView(phoneOutlineView, phoneLp);
+            } else {
+                phoneOutlineView.addView(linearLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.CENTER_VERTICAL, 16, 8, 16, 8));
+                addView(phoneOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 8, 16, 8));
+            }
 
             plusTextView = new TextView(context);
             plusTextView.setText("+");
@@ -2212,7 +2325,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeDividerView = new View(context);
             LayoutParams params = LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 4, 8, 12, 8);
             params.width = Math.max(2, AndroidUtilities.dp(0.5f));
-            linearLayout.addView(codeDividerView, params);
+            if (!sky) {
+                linearLayout.addView(codeDividerView, params);
+            }
 
             phoneField = new AnimatedPhoneNumberEditText(context) {
 
@@ -2400,6 +2515,77 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             phoneNumberHintButton.setVisibility(activityMode == MODE_LOGIN && PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices() ? VISIBLE : GONE);
             phoneNumberHintButton.setOnClickListener(v -> requestPhoneNumberHint());
             linearLayout.addView(phoneNumberHintButton, LayoutHelper.createLinear(36, 36, 8, 0, -8, 0));
+
+            if (sky) {
+                LinearLayout pairRow = new LinearLayout(context);
+                pairRow.setOrientation(LinearLayout.HORIZONTAL);
+                pairRow.setGravity(Gravity.CENTER_VERTICAL);
+                addView(pairRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 16, 4, 16, 8));
+
+                skyProxyButton = new LinearLayout(context);
+                skyProxyButton.setOrientation(LinearLayout.HORIZONTAL);
+                skyProxyButton.setGravity(Gravity.CENTER);
+                skyProxyButton.setClickable(true);
+                skyProxyButton.setFocusable(true);
+                skyProxyBg = new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 0f);
+                if (LocaleController.isRTL) {
+                    skyProxyBg.setCornerRadii(6f, 20f, 20f, 6f);
+                } else {
+                    skyProxyBg.setCornerRadii(20f, 6f, 6f, 20f);
+                }
+                skyProxyButton.setBackground(skyProxyBg);
+                SkySpringTouch.attach(skyProxyButton);
+                ImageView proxyIcon = new ImageView(context);
+                proxyIcon.setScaleType(ImageView.ScaleType.CENTER);
+                proxyIcon.setImageResource(R.drawable.drawer_proxy_on);
+                proxyIcon.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+                LinearLayout.LayoutParams proxyIconLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+                proxyIconLp.rightMargin = dp(8);
+                skyProxyButton.addView(proxyIcon, proxyIconLp);
+                skyProxyText = new TextView(context);
+                skyProxyText.setText(getString(R.string.SkyGramLoginProxy));
+                skyProxyText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+                skyProxyText.setTypeface(AndroidUtilities.bold());
+                skyProxyText.setTextColor(SkyPalette.getTextPrimary());
+                skyProxyText.setSingleLine(true);
+                skyProxyButton.addView(skyProxyText, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+                skyProxyButton.setOnClickListener(v -> presentFragment(new ProxyListActivity()));
+                LinearLayout.LayoutParams proxyLp = new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1f);
+                proxyLp.rightMargin = dp(3);
+                pairRow.addView(skyProxyButton, proxyLp);
+
+                skyQrButton = new LinearLayout(context);
+                skyQrButton.setOrientation(LinearLayout.HORIZONTAL);
+                skyQrButton.setGravity(Gravity.CENTER);
+                skyQrButton.setClickable(true);
+                skyQrButton.setFocusable(true);
+                skyQrBg = new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 0f);
+                if (LocaleController.isRTL) {
+                    skyQrBg.setCornerRadii(20f, 6f, 6f, 20f);
+                } else {
+                    skyQrBg.setCornerRadii(6f, 20f, 20f, 6f);
+                }
+                skyQrButton.setBackground(skyQrBg);
+                SkySpringTouch.attach(skyQrButton);
+                ImageView qrIcon = new ImageView(context);
+                qrIcon.setScaleType(ImageView.ScaleType.CENTER);
+                qrIcon.setImageResource(R.drawable.outline_header_qr_24);
+                qrIcon.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+                LinearLayout.LayoutParams qrIconLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+                qrIconLp.rightMargin = dp(8);
+                skyQrButton.addView(qrIcon, qrIconLp);
+                skyQrText = new TextView(context);
+                skyQrText.setText(getString(R.string.SkyGramLoginQr));
+                skyQrText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+                skyQrText.setTypeface(AndroidUtilities.bold());
+                skyQrText.setTextColor(SkyPalette.getTextPrimary());
+                skyQrText.setSingleLine(true);
+                skyQrButton.addView(skyQrText, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+                skyQrButton.setOnClickListener(v -> setPage(VIEW_QR_CODE_LOGIN, true, null, false));
+                LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1f);
+                qrLp.leftMargin = dp(3);
+                pairRow.addView(skyQrButton, qrLp);
+            }
 
             int bottomMargin = 72;
             if (newAccount && activityMode == MODE_LOGIN) {
@@ -2627,6 +2813,64 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void updateColors() {
+            if (ExteraConfig.getSkyTheme()) {
+                titleView.setTextColor(SkyPalette.getAccent());
+                subtitleView.setTextColor(SkyPalette.getTextSecondary());
+                subtitleView.setLinkTextColor(SkyPalette.getAccent());
+                for (int i = 0; i < countryButton.getChildCount(); i++) {
+                    View child = countryButton.getChildAt(i);
+                    if (child instanceof TextView) {
+                        TextView textView = (TextView) child;
+                        textView.setTextColor(SkyPalette.getTextPrimary());
+                        textView.setHintTextColor(SkyPalette.getTextSecondary());
+                    }
+                }
+                chevronRightFilterColor = applyColorFilter(chevronRight, SkyPalette.getAccent(), chevronRightFilterColor, PorterDuff.Mode.SRC_ATOP);
+                plusTextView.setTextColor(SkyPalette.getTextSecondary());
+                codeField.setTextColor(SkyPalette.getTextPrimary());
+                codeField.setHintTextColor(SkyPalette.getTextSecondary());
+                codeField.setCursorColor(SkyPalette.getAccent());
+                phoneField.setTextColor(SkyPalette.getTextPrimary());
+                phoneField.setHintTextColor(SkyPalette.getTextSecondary());
+                phoneField.setCursorColor(SkyPalette.getAccent());
+                if (phoneNumberHintButton != null) {
+                    phoneNumberHintButton.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+                }
+                if (skyCardBg != null) {
+                    skyCardBg.setColor(SkyPalette.getSurfaceContainer());
+                }
+                if (skyPhoneBg != null) {
+                    skyPhoneBg.setColor(SkyPalette.getNestedPill());
+                }
+                if (skyBadge != null) {
+                    skyBadge.setColor(SkyPalette.getActivePill());
+                }
+                if (skyBadgeRow != null && skyBadgeRow.getBackground() instanceof SkyRoundedDrawable) {
+                    ((SkyRoundedDrawable) skyBadgeRow.getBackground()).setColor(SkyPalette.getPill());
+                }
+                if (skyBadgeText != null) {
+                    skyBadgeText.setTextColor(SkyPalette.getAccent());
+                }
+                if (skyProxyBg != null) {
+                    skyProxyBg.setColor(SkyPalette.getSurfaceContainer());
+                }
+                if (skyQrBg != null) {
+                    skyQrBg.setColor(SkyPalette.getSurfaceContainer());
+                }
+                if (skyProxyText != null) {
+                    skyProxyText.setTextColor(SkyPalette.getTextPrimary());
+                }
+                if (skyQrText != null) {
+                    skyQrText.setTextColor(SkyPalette.getTextPrimary());
+                }
+                if (syncContactsBox != null) {
+                    syncContactsBox.updateTextColor();
+                }
+                if (testBackendCheckBox != null) {
+                    testBackendCheckBox.updateTextColor();
+                }
+                return;
+            }
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             subtitleView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn));
@@ -8685,6 +8929,28 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void updateColors() {
+        if (ExteraConfig.getSkyTheme()) {
+            fragmentView.setBackgroundColor(SkyPalette.getBackground());
+            backButtonFilterColor = applyColorFilter(backButtonView, SkyPalette.getTextPrimary(), backButtonFilterColor, PorterDuff.Mode.SRC_ATOP);
+            proxyButtonView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getTextPrimary(), PorterDuff.Mode.SRC_ATOP));
+            radialProgressView.setProgressColor(SkyPalette.getAccent());
+            floatingButton.setBackground(new SkyRoundedDrawable(SkyPalette.getAccent(), 28f));
+            floatingButton.setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+            floatingButtonIcon.setColor(SkyPalette.getOnAccent());
+            if (skyDoneText != null) {
+                skyDoneText.setTextColor(SkyPalette.getOnAccent());
+            }
+            for (SlideView slideView : views) {
+                if (slideView != null) {
+                    slideView.updateColors();
+                }
+            }
+            keyboardView.updateColors();
+            if (phoneNumberConfirmView != null) {
+                phoneNumberConfirmView.updateColors();
+            }
+            return;
+        }
         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
         backButtonFilterColor = applyColorFilter(backButtonView, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), backButtonFilterColor, PorterDuff.Mode.SRC_ATOP);

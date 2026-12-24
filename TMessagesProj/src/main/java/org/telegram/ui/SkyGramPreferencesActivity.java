@@ -25,6 +25,7 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.OvershootInterpolator;
@@ -60,6 +61,8 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.Switch;
 
 import java.io.File;
@@ -91,6 +94,10 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         void set(boolean value);
     }
 
+    private interface IntSetter {
+        void set(int value);
+    }
+
     private final Random random = new Random();
     private final ArrayList<Runnable> refreshers = new ArrayList<>();
     private final ArrayList<MorphBadgeView> badges = new ArrayList<>();
@@ -102,6 +109,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
     private final ArrayList<String> stylePillLabels = new ArrayList<>();
     private final ArrayList<AaBadgeView> aaBadges = new ArrayList<>();
     private final ArrayList<MiniAvatarView> miniAvatars = new ArrayList<>();
+    private final ArrayList<SkyMzSliderView> mzSliders = new ArrayList<>();
     private final ArrayList<TextView> avatarShapeTexts = new ArrayList<>();
     private final ArrayList<GradientDrawable> avatarShapeBgs = new ArrayList<>();
     private final ArrayList<String> avatarShapeLabels = new ArrayList<>();
@@ -133,7 +141,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         rootView.setBackgroundColor(SkyPalette.getSurface());
         fragmentView = rootView;
 
-        final int safeTop = AndroidUtilities.statusBarHeight + dp(10);
+        final int safeTop = AndroidUtilities.statusBarHeight + dp(8);
 
         scrollView = new ScrollView(context);
         scrollView.setFillViewport(true);
@@ -161,7 +169,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         FrameLayout hero = new FrameLayout(context);
         hero.setClickable(true);
         hero.setFocusable(true);
-        hero.setElevation(dp(1));
         heroBackground = new HeroBackgroundDrawable();
         hero.setBackground(heroBackground);
         hero.setOnClickListener(this::onCloudClick);
@@ -259,6 +266,15 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         designHeader.addView(aaBadge, linearParams(dp(38), dp(38), 0, dp(8), 0, 0, 0));
 
         addPalettePicker(context, designCard);
+        addMzSlider(context, designCard, R.string.SkyGramSliderBubbleRadius, 16, 24, ExteraConfig.getSkyBubbleRadius(),
+                value -> {
+                    ExteraConfig.setSkyBubbleRadius(value);
+                    if (fragmentView != null) {
+                        fragmentView.invalidate();
+                    }
+                });
+        addMzSlider(context, designCard, R.string.SkyGramSliderAvatarCorners, 4, 20, ExteraConfig.getSkyAvatarCorners(),
+                ExteraConfig::setSkyAvatarCorners);
         addAvatarShapePicker(context, designCard);
         addStylePills(context, designCard);
 
@@ -302,9 +318,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         profileCard.setOrientation(LinearLayout.VERTICAL);
         profileCard.setPadding(dp(16), dp(16), dp(16), dp(16));
         profileCard.setBackground(makeBg(26f, BG_CONTAINER, true));
-        profileCard.setElevation(dp(1));
         profileCard.setClickable(true);
         profileCard.setFocusable(true);
+        SkySpringTouch.attachLarge(profileCard);
         profileCard.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             springBounce(v);
@@ -398,7 +414,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         versionCard.setGravity(Gravity.CENTER_VERTICAL);
         versionCard.setPadding(dp(16), 0, dp(14), 0);
         versionCard.setBackground(makeBg(26f, BG_CONTAINER, true));
-        versionCard.setElevation(dp(1));
         sections.addView(versionCard, linearParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(82), 0, 0, dp(12), 0, 0));
 
@@ -489,7 +504,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         Runnable apply = () -> {
             bg.setColor(resolveBgColor(type));
             if (stroke) {
-                bg.setStroke(Math.max(1, dp(1)), SkyPalette.getOutline());
             }
         };
         apply.run();
@@ -538,7 +552,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         capsule.setGravity(Gravity.CENTER_VERTICAL);
         capsule.setPadding(dp(5), 0, dp(14), 0);
         capsule.setBackground(makeBg(20f, BG_CONTAINER, true));
-        capsule.setElevation(dp(1));
         MiniAvatarView avatar = new MiniAvatarView(context);
         miniAvatars.add(avatar);
         capsule.addView(avatar, linearParams(dp(30), dp(30), 0, 0, 0, 0, 0));
@@ -572,14 +585,13 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         bg.setShape(GradientDrawable.OVAL);
         Runnable apply = () -> {
             bg.setColor(SkyPalette.getSurfaceContainer());
-            bg.setStroke(Math.max(1, dp(1)), SkyPalette.getOutline());
         };
         apply.run();
         refreshers.add(apply);
         button.setBackground(bg);
-        button.setElevation(dp(1));
         button.setClickable(true);
         button.setFocusable(true);
+        SkySpringTouch.attach(button);
         if (desc != null) {
             button.setContentDescription(desc);
         }
@@ -633,9 +645,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER);
         pill.setBackground(makeBg(18f, BG_CONTAINER, true));
-        pill.setElevation(dp(1));
         pill.setClickable(true);
         pill.setFocusable(true);
+        SkySpringTouch.attach(pill);
         ImageView icon = new ImageView(context);
         icon.setImageResource(iconRes);
         icon.setScaleType(ImageView.ScaleType.CENTER);
@@ -666,9 +678,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setPadding(dp(14), dp(12), dp(14), dp(12));
         tile.setBackground(makeBg(24f, BG_CONTAINER, true));
-        tile.setElevation(dp(1));
         tile.setClickable(true);
         tile.setFocusable(true);
+        SkySpringTouch.attachLarge(tile);
 
         LinearLayout top = new LinearLayout(context);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -727,9 +739,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), 0, dp(14), 0);
         card.setBackground(makeBg(24f, BG_CONTAINER, true));
-        card.setElevation(dp(1));
         card.setClickable(true);
         card.setFocusable(true);
+        SkySpringTouch.attachLarge(card);
 
         MorphBadgeView badge = new MorphBadgeView(context, iconRes);
         badge.setChecked(checked, false);
@@ -759,7 +771,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(16), dp(18), dp(12));
         card.setBackground(makeBg(radiusDp, BG_CONTAINER, true));
-        card.setElevation(dp(1));
         parent.addView(card, linearParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 0, dp(16), dp(12), dp(16), 0));
@@ -792,6 +803,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             item.setClickable(true);
             item.setFocusable(true);
             item.setPadding(dp(1), dp(2), dp(1), dp(4));
+            SkySpringTouch.attach(item);
             item.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 selectPalette(index);
@@ -822,6 +834,37 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         }
     }
 
+    private void addMzSlider(Context context, LinearLayout card, int titleRes, int min, int max,
+                             int initialValue, IntSetter setter) {
+        LinearLayout wrap = new LinearLayout(context);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(0, dp(4), 0, dp(4));
+        card.addView(wrap, linearParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                0, 0, 0, 0, 0));
+
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.HORIZONTAL);
+        labels.setGravity(Gravity.CENTER_VERTICAL);
+        wrap.addView(labels, linearParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                0, 0, 0, 0, 0));
+        TextView title = makeText(context, LocaleController.getString(titleRes), 13f, TEXT_SECONDARY, true);
+        labels.addView(title, linearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+        TextView valueText = makeText(context, initialValue + " dp", 12f, TEXT_ACCENT, true);
+        labels.addView(valueText, linearParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+
+        SkyMzSliderView slider = new SkyMzSliderView(context, min, max, initialValue, value -> {
+            valueText.setText(value + " dp");
+            setter.set(value);
+        });
+        slider.setContentDescription(LocaleController.getString(titleRes));
+        mzSliders.add(slider);
+        wrap.addView(slider, linearParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38), 0, 0, 0, 0, 0));
+    }
+
     private void addAvatarShapePicker(Context context, LinearLayout card) {
         TextView caption = makeText(context, LocaleController.getString(R.string.SkyGramAvatarShape), 13f, TEXT_SECONDARY, true);
         card.addView(caption, linearParams(
@@ -850,6 +893,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             pill.setSingleLine(true);
             pill.setClickable(true);
             pill.setFocusable(true);
+            SkySpringTouch.attach(pill);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dp(18));
@@ -875,7 +919,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final boolean sel = i == selected;
             GradientDrawable bg = avatarShapeBgs.get(i);
             bg.setColor(sel ? SkyPalette.getPill() : SkyPalette.getSurfaceContainerLow());
-            bg.setStroke(Math.max(1, dp(1)), sel ? SkyPalette.getAccent() : SkyPalette.getOutline());
             TextView pill = avatarShapeTexts.get(i);
             pill.setText((sel ? "\u2713 " : "") + avatarShapeLabels.get(i));
             pill.setTextColor(sel ? SkyPalette.getAccent() : SkyPalette.getTextSecondary());
@@ -918,6 +961,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             pill.setSingleLine(true);
             pill.setClickable(true);
             pill.setFocusable(true);
+            SkySpringTouch.attach(pill);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dp(18));
@@ -943,7 +987,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final boolean sel = i == selected;
             GradientDrawable bg = stylePillBgs.get(i);
             bg.setColor(sel ? SkyPalette.getPill() : SkyPalette.getSurfaceContainerLow());
-            bg.setStroke(Math.max(1, dp(1)), sel ? SkyPalette.getAccent() : SkyPalette.getOutline());
             TextView pill = stylePillTexts.get(i);
             pill.setText((sel ? "\u2713 " : "") + stylePillLabels.get(i));
             pill.setTextColor(sel ? SkyPalette.getAccent() : SkyPalette.getTextSecondary());
@@ -969,6 +1012,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         row.setPadding(0, dp(3), 0, dp(3));
         row.setClickable(true);
         row.setFocusable(true);
+        SkySpringTouch.attach(row);
 
         MorphBadgeView badge = new MorphBadgeView(context, iconRes);
         badge.setChecked(checked, false);
@@ -999,7 +1043,6 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         bg.setShape(GradientDrawable.OVAL);
         Runnable apply = () -> {
             bg.setColor(SkyPalette.getPill());
-            bg.setStroke(Math.max(1, dp(1)), SkyPalette.getOutline());
         };
         apply.run();
         refreshers.add(apply);
@@ -1019,9 +1062,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(12), 0, dp(12), 0);
         card.setBackground(makeBg(24f, BG_CONTAINER, true));
-        card.setElevation(dp(1));
         card.setClickable(true);
         card.setFocusable(true);
+        SkySpringTouch.attachLarge(card);
 
         card.addView(createIconWrap(context, iconRes), linearParams(dp(34), dp(34), 0, 0, 0, dp(10), 0));
         TextView title = makeText(context, LocaleController.getString(titleRes), 13f, TEXT_PRIMARY, true);
@@ -1044,9 +1087,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), 0, dp(14), 0);
         card.setBackground(makeBg(24f, BG_CONTAINER, true));
-        card.setElevation(dp(1));
         card.setClickable(true);
         card.setFocusable(true);
+        SkySpringTouch.attachLarge(card);
 
         if (action == null) {
             // Easter egg card gets a cookie badge instead of a plain round icon.
@@ -1086,9 +1129,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         button.setOrientation(LinearLayout.HORIZONTAL);
         button.setGravity(Gravity.CENTER);
         button.setBackground(makeBg(16f, BG_CONTAINER_LOW, true));
-        button.setElevation(dp(1));
         button.setClickable(true);
         button.setFocusable(true);
+        SkySpringTouch.attach(button);
 
         ImageView icon = new ImageView(context);
         icon.setImageResource(iconRes);
@@ -1266,7 +1309,7 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         refreshStylePills();
         refreshAvatarShapePills();
         for (MorphBadgeView badge : badges) {
-            badge.invalidate();
+            badge.refreshColors();
         }
         for (Switch toggle : switches) {
             toggle.updateColors();
@@ -1277,6 +1320,9 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         }
         for (MiniAvatarView avatar : miniAvatars) {
             avatar.invalidate();
+        }
+        for (SkyMzSliderView slider : mzSliders) {
+            slider.invalidate();
         }
         if (cloudView != null) {
             cloudView.invalidate();
@@ -1377,134 +1423,55 @@ public class SkyGramPreferencesActivity extends BaseFragment {
     }
 
     private static final class MorphBadgeView extends View {
-        private final Path shapePath = new Path();
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final SkyMorphBadgeDrawable badgeDrawable = new SkyMorphBadgeDrawable();
         private final Drawable icon;
-        private final OvershootInterpolator overshoot = new OvershootInterpolator(1.6f);
-        private boolean checked;
-        private float morph;
-        private float rotation;
-        private ValueAnimator animator;
 
         MorphBadgeView(Context context, int iconRes) {
             super(context);
-            Drawable drawable = ContextCompat.getDrawable(context, iconRes);
-            icon = drawable != null ? drawable.mutate() : null;
+            icon = ContextCompat.getDrawable(context, iconRes);
+            badgeDrawable.setColor(SkyPalette.getPill());
+            setBackground(badgeDrawable);
+            setWillNotDraw(false);
         }
 
         void setChecked(boolean checked, boolean animate) {
-            this.checked = checked;
-            final float targetMorph = checked ? 1f : 0f;
-            final float targetRotation = checked ? 360f : 0f;
-            if (!animate) {
-                cancelAnimator();
-                morph = targetMorph;
-                rotation = targetRotation;
-                invalidate();
-                return;
+            if (animate) {
+                badgeDrawable.animateTo(checked, true);
+            } else {
+                badgeDrawable.jumpTo(checked);
             }
-            cancelAnimator();
-            final float startMorph = morph;
-            final float startRotation = rotation;
-            ValueAnimator valueAnimator = ValueAnimator.ofFloat(0f, 1f);
-            valueAnimator.setDuration(520L);
-            valueAnimator.setInterpolator(overshoot);
-            valueAnimator.addUpdateListener(animation -> {
-                float t = (float) animation.getAnimatedValue();
-                morph = Math.max(0f, Math.min(1f, startMorph + (targetMorph - startMorph) * t));
-                rotation = startRotation + (targetRotation - startRotation) * t;
-                invalidate();
-            });
-            valueAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    morph = targetMorph;
-                    rotation = targetRotation;
-                    invalidate();
-                }
-            });
-            animator = valueAnimator;
-            valueAnimator.start();
+            invalidate();
         }
 
         /** Playful spring spin used by the "Смешнявки" easter egg. */
         void spin() {
-            cancelAnimator();
-            final float startRotation = rotation;
-            ValueAnimator valueAnimator = ValueAnimator.ofFloat(0f, 1f);
-            valueAnimator.setDuration(560L);
-            valueAnimator.setInterpolator(overshoot);
-            valueAnimator.addUpdateListener(animation -> {
-                rotation = startRotation + 360f * (float) animation.getAnimatedValue();
-                invalidate();
-            });
-            valueAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    rotation = startRotation + 360f;
-                    invalidate();
-                }
-            });
-            animator = valueAnimator;
-            valueAnimator.start();
+            badgeDrawable.animateTo(true, true);
+            invalidate();
         }
 
-        private void cancelAnimator() {
-            if (animator != null) {
-                ValueAnimator running = animator;
-                animator = null;
-                running.cancel();
-            }
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            super.onDetachedFromWindow();
-            cancelAnimator();
+        void refreshColors() {
+            badgeDrawable.setColor(SkyPalette.getPill());
+            invalidate();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (icon == null) {
+                return;
+            }
             final int w = getWidth();
             final int h = getHeight();
             if (w <= 0 || h <= 0) {
                 return;
             }
-            final float cx = w / 2f;
-            final float cy = h / 2f;
-            final float half = Math.min(w, h) / 2f * 0.94f;
-            final float m = morph;
-            final int steps = 160;
-            shapePath.rewind();
-            for (int i = 0; i <= steps; i++) {
-                double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
-                float factor = 1f + (cookieFactor - 1f) * m;
-                float x = cx + half * factor * (float) Math.cos(angle);
-                float y = cy + half * factor * (float) Math.sin(angle);
-                if (i == 0) {
-                    shapePath.moveTo(x, y);
-                } else {
-                    shapePath.lineTo(x, y);
-                }
-            }
-            shapePath.close();
-
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(null);
-            paint.setColor(ColorUtils.blendARGB(SkyPalette.getPill(), SkyPalette.getAccent(), m));
-            canvas.save();
-            canvas.rotate(rotation, cx, cy);
-            canvas.drawPath(shapePath, paint);
-            if (icon != null) {
-                int size = dp(20);
-                int left = (w - size) / 2;
-                int top = (h - size) / 2;
-                icon.setBounds(left, top, left + size, top + size);
-                DrawableCompat.setTint(icon, ColorUtils.blendARGB(SkyPalette.getAccent(), SkyPalette.getPill(), m));
-                icon.draw(canvas);
-            }
-            canvas.restore();
+            final int size = dp(20);
+            final int left = (w - size) / 2;
+            final int top = (h - size) / 2;
+            icon.setBounds(left, top, left + size, top + size);
+            DrawableCompat.setTint(icon, ColorUtils.blendARGB(
+                    SkyPalette.getAccent(), SkyPalette.getPill(), badgeDrawable.getMorph()));
+            icon.draw(canvas);
         }
     }
 
@@ -1515,6 +1482,8 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         private final OvershootInterpolator overshoot = new OvershootInterpolator(1.5f);
         private float rotation;
         private ValueAnimator animator;
+        private int cachedW = -1;
+        private int cachedH = -1;
 
         AaBadgeView(Context context) {
             super(context);
@@ -1563,21 +1532,25 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final float cx = w / 2f;
             final float cy = h / 2f;
             final float half = Math.min(w, h) / 2f * 0.94f;
-            path.rewind();
-            final int steps = 120;
-            for (int i = 0; i <= steps; i++) {
-                double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
-                float r = half * cookieFactor;
-                float x = cx + r * (float) Math.cos(angle);
-                float y = cy + r * (float) Math.sin(angle);
-                if (i == 0) {
-                    path.moveTo(x, y);
-                } else {
-                    path.lineTo(x, y);
+            if (cachedW != w || cachedH != h) {
+                cachedW = w;
+                cachedH = h;
+                path.rewind();
+                final int steps = 120;
+                for (int i = 0; i <= steps; i++) {
+                    double angle = Math.PI * 2.0 * i / steps;
+                    float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
+                    float r = half * cookieFactor;
+                    float x = cx + r * (float) Math.cos(angle);
+                    float y = cy + r * (float) Math.sin(angle);
+                    if (i == 0) {
+                        path.moveTo(x, y);
+                    } else {
+                        path.lineTo(x, y);
+                    }
                 }
+                path.close();
             }
-            path.close();
             canvas.save();
             canvas.rotate(rotation, cx, cy);
             fillPaint.setStyle(Paint.Style.FILL);
@@ -1595,6 +1568,8 @@ public class SkyGramPreferencesActivity extends BaseFragment {
         private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint glyphPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
+        private int cachedW = -1;
+        private int cachedH = -1;
 
         MiniAvatarView(Context context) {
             super(context);
@@ -1610,21 +1585,25 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             final float cx = w / 2f;
             final float cy = h / 2f;
             final float half = Math.min(w, h) / 2f * 0.94f;
-            path.rewind();
-            final int steps = 120;
-            for (int i = 0; i <= steps; i++) {
-                double angle = Math.PI * 2.0 * i / steps;
-                float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
-                float r = half * cookieFactor;
-                float x = cx + r * (float) Math.cos(angle);
-                float y = cy + r * (float) Math.sin(angle);
-                if (i == 0) {
-                    path.moveTo(x, y);
-                } else {
-                    path.lineTo(x, y);
+            if (cachedW != w || cachedH != h) {
+                cachedW = w;
+                cachedH = h;
+                path.rewind();
+                final int steps = 120;
+                for (int i = 0; i <= steps; i++) {
+                    double angle = Math.PI * 2.0 * i / steps;
+                    float cookieFactor = 0.965f + 0.035f * (float) Math.cos(12.0 * angle);
+                    float r = half * cookieFactor;
+                    float x = cx + r * (float) Math.cos(angle);
+                    float y = cy + r * (float) Math.sin(angle);
+                    if (i == 0) {
+                        path.moveTo(x, y);
+                    } else {
+                        path.lineTo(x, y);
+                    }
                 }
+                path.close();
             }
-            path.close();
             fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setShader(new LinearGradient(cx - half, cy - half, cx + half, cy + half,
                     SkyPalette.getAccent(), SkyPalette.getPill(), Shader.TileMode.CLAMP));
@@ -1638,6 +1617,133 @@ public class SkyGramPreferencesActivity extends BaseFragment {
             canvas.drawCircle(cx + r * 0.26f, cy + r * 0.08f, r * 0.20f, glyphPaint);
             canvas.drawRoundRect(cx - r * 0.45f, cy + r * 0.05f, cx + r * 0.45f, cy + r * 0.28f,
                     r * 0.14f, r * 0.14f, glyphPaint);
+        }
+    }
+
+    /** Material 3 Expressive slider: 16dp track, 8dp radius, step dots and a 4x28dp thumb with a 4dp gap. */
+    private static final class SkyMzSliderView extends View {
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final int min;
+        private final int max;
+        private final IntSetter listener;
+        private int value;
+
+        SkyMzSliderView(Context context, int min, int max, int value, IntSetter listener) {
+            super(context);
+            this.min = min;
+            this.max = Math.max(min + 1, max);
+            this.value = Math.max(min, Math.min(this.max, value));
+            this.listener = listener;
+            setClickable(true);
+            setFocusable(true);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            setMeasuredDimension(resolveSize(dp(240), widthMeasureSpec), resolveSize(dp(38), heightMeasureSpec));
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (!isEnabled()) {
+                return false;
+            }
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    updateFromTouch(event.getX());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    updateFromTouch(event.getX());
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    updateFromTouch(event.getX());
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    performClick();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    return true;
+                default:
+                    return super.onTouchEvent(event);
+            }
+        }
+
+        @Override
+        public boolean performClick() {
+            return super.performClick();
+        }
+
+        private void updateFromTouch(float x) {
+            final float left = dp(4);
+            final float right = Math.max(left + 1f, getWidth() - dp(4));
+            final float fraction = Math.max(0f, Math.min(1f, (x - left) / (right - left)));
+            final int next = Math.max(min, Math.min(max, Math.round(min + fraction * (max - min))));
+            if (next != value) {
+                value = next;
+                if (listener != null) {
+                    listener.set(value);
+                }
+                invalidate();
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            final int w = getWidth();
+            final int h = getHeight();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            final float left = dp(4);
+            final float right = w - dp(4);
+            final float cy = h / 2f;
+            final float trackHeight = dp(16);
+            final float trackRadius = dp(8);
+            final float fraction = (value - min) / (float) (max - min);
+            final float thumbX = left + (right - left) * fraction;
+            final float gap = dp(4);
+            final float thumbHalf = dp(2);
+            final float thumbHeight = dp(28);
+
+            trackPaint.setColor(SkyPalette.getNestedPill());
+            final float rightStart = Math.min(right, thumbX + thumbHalf + gap);
+            if (rightStart < right) {
+                rect.set(rightStart, cy - trackHeight / 2f, right, cy + trackHeight / 2f);
+                canvas.drawRoundRect(rect, trackRadius, trackRadius, trackPaint);
+            }
+            fillPaint.setColor(SkyPalette.getAccent());
+            final float leftEnd = Math.max(left, thumbX - thumbHalf - gap);
+            if (leftEnd > left) {
+                rect.set(left, cy - trackHeight / 2f, leftEnd, cy + trackHeight / 2f);
+                canvas.drawRoundRect(rect, trackRadius, trackRadius, fillPaint);
+            }
+
+            // Step dots.
+            final int steps = max - min;
+            for (int i = 0; i <= steps; i++) {
+                final float sx = left + (right - left) * i / (float) steps;
+                final boolean active = sx <= thumbX;
+                dotPaint.setColor(active ? SkyPalette.getAccent() : SkyPalette.getOnSurfaceVariant());
+                dotPaint.setAlpha(active ? 210 : 110);
+                canvas.drawCircle(sx, cy, dp(1.35f), dotPaint);
+            }
+            dotPaint.setAlpha(255);
+
+            // 4dp wide, 28dp tall thumb.
+            thumbPaint.setColor(SkyPalette.getAccent());
+            rect.set(thumbX - thumbHalf, cy - thumbHeight / 2f, thumbX + thumbHalf, cy + thumbHeight / 2f);
+            canvas.drawRoundRect(rect, dp(2), dp(2), thumbPaint);
         }
     }
 

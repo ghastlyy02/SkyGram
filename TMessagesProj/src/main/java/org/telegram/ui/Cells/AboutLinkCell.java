@@ -67,6 +67,8 @@ import org.telegram.ui.Components.LoadingDrawable;
 import org.telegram.ui.Components.StaticLayoutEx;
 import org.telegram.ui.Components.URLSpanNoUnderline;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import java.util.concurrent.atomic.AtomicReference;
 
 public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
@@ -305,7 +307,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
         container.draw(canvas);
 
-        if (needDivider) {
+        if (needDivider && !ExteraConfig.getSkyTheme()) {
             canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(20) : 0), getMeasuredHeight() - 1, Theme.getThemePaint(Theme.key_paint_divider, resourcesProvider));
         }
     }
@@ -409,7 +411,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             valueTextView.setText(value);
             valueTextView.setVisibility(VISIBLE);
         }
-        needDivider = divider;
+        needDivider = divider && !ExteraConfig.getSkyTheme();
         if (wasValueVisibility != valueTextView.getVisibility()) {
             checkTextLayout(lastMaxWidth, true);
         }

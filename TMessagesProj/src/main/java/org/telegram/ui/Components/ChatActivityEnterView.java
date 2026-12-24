@@ -195,6 +195,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.BasePermissionsActivity;
@@ -2811,7 +2812,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         };
         frameLayout.setClipChildren(false);
-        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, DEFAULT_HEIGHT, 0));
+        textFieldContainer.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM,
+                ExteraConfig.getSkyTheme() ? 12 : 0, 0,
+                ExteraConfig.getSkyTheme() ? DEFAULT_HEIGHT + 8 : DEFAULT_HEIGHT, 0));
+        if (ExteraConfig.getSkyTheme()) {
+            frameLayout.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 24f));
+        }
 
         emojiButton = new ChatActivityEnterViewAnimatedIconView(context, 32, ChatInputIconUiHelper.getStaticIcons());
         emojiButton.setContentDescription(getString(R.string.AccDescrEmojiButton));
@@ -3391,6 +3397,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
+                if (ExteraConfig.getSkyTheme()) {
+                    super.dispatchDraw(canvas);
+                    return;
+                }
                 if (!audioVideoButtonContainerForbidden) {
                     float s = 1;
                     if (expandStickersButton != null) {
@@ -3420,6 +3430,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         audioVideoButtonContainer.setSoundEffectsEnabled(false);
         sendButtonContainer.addView(audioVideoButtonContainer, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
+        if (ExteraConfig.getSkyTheme()) {
+            audioVideoButtonContainer.setBackground(new SkyRoundedDrawable(SkyPalette.getSecondaryContainer(), 24f));
+            SkySpringTouch.attach(audioVideoButtonContainer);
+        }
         audioVideoButtonContainer.setFocusable(true);
         audioVideoButtonContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
@@ -4902,7 +4916,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void drawBackground(Canvas canvas, boolean withComposeShadowDrawable) {
-        if (!shouldDrawBackground) {
+        if (!shouldDrawBackground || ExteraConfig.getSkyTheme()) {
             return;
         }
         int top = animatedTop;

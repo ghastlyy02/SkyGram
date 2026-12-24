@@ -26,6 +26,7 @@ import android.text.Layout;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -33,10 +34,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.config.BottomNavigationBar;
 import com.exteragram.messenger.utils.ui.tabs.HideOnScrollTracker;
 import com.exteragram.messenger.utils.ui.tabs.MainTabsUiHelper;
@@ -64,6 +67,7 @@ import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -93,6 +97,10 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.ui.Components.SkyCardDrawable;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkyRoundedDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
 import org.telegram.ui.Components.TextHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -105,7 +113,9 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -158,6 +168,15 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private Long waitingForCallChatId;
 
 	private boolean openTransitionStarted;
+
+	private boolean skyMissedOnly;
+	private View skyFilterBar;
+	private TextView skyAllFilter;
+	private TextView skyMissedFilter;
+	private View skyQuickStrip;
+	private LinearLayout skyQuickRow;
+	private String skyQuickSignature;
+	private final HashMap<String, TextView> skyDateHeaders = new HashMap<>();
 
 	private static final int TYPE_OUT = 0;
 	private static final int TYPE_IN = 1;
@@ -442,10 +461,21 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		private final ImageView imageView;
 		private final ProfileSearchCell profileSearchCell;
 		private final CheckBox2 checkBox;
+		private final SkyCardDrawable skyCard;
+		private final FrameLayout skyBadgeWrap;
+		private final SkyMorphBadgeDrawable skyBadge;
 
 		public CallCell(Context context, int currentAccount) {
 			super(context);
 			this.currentAccount = currentAccount;
+			final boolean sky = ExteraConfig.getSkyTheme();
+			skyCard = sky ? new SkyCardDrawable() : null;
+			skyBadge = sky ? new SkyMorphBadgeDrawable() : null;
+			skyBadgeWrap = sky ? new FrameLayout(context) : null;
+			if (skyCard != null) {
+				setBackground(skyCard);
+				setPadding(dp(12), 0, dp(12), 0);
+			}
 
 			profileSearchCell = new ProfileSearchCell(context);
 			profileSearchCell.setCallCellStyle();
@@ -466,7 +496,17 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			ThemeBind.selectorBackground(imageView, Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1), null, ThemeBind.of(Theme.key_listSelector));
 			imageView.setScaleType(ImageView.ScaleType.CENTER);
 			imageView.setContentDescription(getString(R.string.Call));
-			addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
+			if (skyBadge != null) {
+				imageView.setBackground(null);
+				imageView.setColorFilter(new PorterDuffColorFilter(SkyPalette.getOnAccent(), PorterDuff.Mode.SRC_IN));
+				skyBadge.setColor(SkyPalette.getAccent());
+				skyBadgeWrap.setBackground(skyBadge);
+				skyBadgeWrap.addView(imageView, LayoutHelper.createFrame(20, 20, Gravity.CENTER));
+				addView(skyBadgeWrap, LayoutHelper.createFrame(44, 44, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
+				SkySpringTouch.attach(skyBadgeWrap);
+			} else {
+				addView(imageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
+			}
 
 			checkBox = new CheckBox2(context, 21);
 			checkBox.getCheckBoxBase().setBackgroundColor(Theme.getColor(Theme.key_telegram_color));
@@ -484,6 +524,12 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		}
 
 		public void set(CallLogRow row, View.OnClickListener imageOnClick) {
+			if (skyCard != null) {
+				skyCard.setGrouped(row.skyGroupTop, row.skyGroupBottom);
+			}
+			if (skyBadge != null) {
+				skyBadge.jumpTo(false);
+			}
 			imageView.setImageResource(row.video ? R.drawable.menu_videocall : R.drawable.menu_call_create_2_24);
 			TLRPC.Message last = row.calls.get(0);
 			SpannableString subtitle;
@@ -543,7 +589,17 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				profileSearchCell.dontDrawAvatar = false;
 			}
 			imageView.setTag(row);
-			imageView.setOnClickListener(imageOnClick);
+			if (skyBadge != null) {
+				final SkyMorphBadgeDrawable badge = skyBadge;
+				imageView.setOnClickListener(v -> {
+					badge.animatePress(true);
+					if (imageOnClick != null) {
+						imageOnClick.onClick(v);
+					}
+				});
+			} else {
+				imageView.setOnClickListener(imageOnClick);
+			}
 		}
 
 		private Drawable iconOutDrawable, iconInDrawable;
@@ -788,6 +844,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				checkUi_floatingButton();
 			}
 		};
+		if (ExteraConfig.getSkyTheme()) {
+			contentView.setBackgroundColor(SkyPalette.getBackground());
+		}
 
 		fragmentView = contentView;
 
@@ -893,9 +952,223 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private final int ID_CREATE_CALL = 1;
 	private final int ID_SHOW_IN_MAIN_TABS = 2;
 
+	private void setSkyMissedOnly(boolean missedOnly) {
+		if (skyMissedOnly == missedOnly) {
+			return;
+		}
+		skyMissedOnly = missedOnly;
+		updateSkyFilterUi();
+		if (listView != null && listView.adapter != null) {
+			listView.adapter.update(true);
+		}
+	}
+
+	private void updateSkyFilterUi() {
+		if (skyAllFilter == null || skyMissedFilter == null) {
+			return;
+		}
+		skyAllFilter.setText(getString(R.string.SkyGramCallsAll));
+		skyMissedFilter.setText(getString(R.string.SkyGramCallsMissed));
+		skyAllFilter.setBackground(new SkyRoundedDrawable(skyMissedOnly ? 0 : SkyPalette.getActivePill(), 18f));
+		skyMissedFilter.setBackground(new SkyRoundedDrawable(skyMissedOnly ? SkyPalette.getActivePill() : 0, 18f));
+		skyAllFilter.setTextColor(skyMissedOnly ? SkyPalette.getTextSecondary() : SkyPalette.getOnActivePill());
+		skyMissedFilter.setTextColor(skyMissedOnly ? SkyPalette.getOnActivePill() : SkyPalette.getTextSecondary());
+	}
+
+	private TextView createSkyFilterPill(Context context) {
+		TextView pill = new TextView(context);
+		pill.setGravity(Gravity.CENTER);
+		pill.setSingleLine(true);
+		pill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+		pill.setTypeface(AndroidUtilities.bold());
+		pill.setClickable(true);
+		pill.setFocusable(true);
+		SkySpringTouch.attach(pill);
+		return pill;
+	}
+
+	private View buildSkyFilterBar(Context context) {
+		FrameLayout root = new FrameLayout(context);
+		LinearLayout inner = new LinearLayout(context);
+		inner.setOrientation(LinearLayout.HORIZONTAL);
+		inner.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 22f));
+		inner.setPadding(dp(4), dp(4), dp(4), dp(4));
+		root.addView(inner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.CENTER_VERTICAL, 12, 3, 12, 3));
+		skyAllFilter = createSkyFilterPill(context);
+		skyMissedFilter = createSkyFilterPill(context);
+		inner.addView(skyAllFilter, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+		inner.addView(skyMissedFilter, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+		skyAllFilter.setOnClickListener(v -> setSkyMissedOnly(false));
+		skyMissedFilter.setOnClickListener(v -> setSkyMissedOnly(true));
+		updateSkyFilterUi();
+		return root;
+	}
+
+	private View buildSkyQuickStrip(Context context) {
+		LinearLayout root = new LinearLayout(context);
+		root.setOrientation(LinearLayout.VERTICAL);
+		TextView label = new TextView(context);
+		label.setText(getString(R.string.SkyGramCallsQuick));
+		label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+		label.setTypeface(AndroidUtilities.bold());
+		label.setTextColor(SkyPalette.getTextSecondary());
+		root.addView(label, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, dp(24)));
+		HorizontalScrollView scroll = new HorizontalScrollView(context);
+		scroll.setHorizontalScrollBarEnabled(false);
+		scroll.setClipToPadding(false);
+		scroll.setPadding(dp(12), dp(2), dp(12), dp(6));
+		skyQuickRow = new LinearLayout(context);
+		skyQuickRow.setOrientation(LinearLayout.HORIZONTAL);
+		scroll.addView(skyQuickRow, new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+		root.addView(scroll, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, dp(82)));
+		root.setPadding(dp(0), dp(4), dp(0), dp(0));
+		LinearLayout.LayoutParams labelLp = (LinearLayout.LayoutParams) label.getLayoutParams();
+		labelLp.leftMargin = dp(16);
+		labelLp.rightMargin = dp(16);
+		return root;
+	}
+
+	private View buildSkyQuickTile(Context context, CallLogRow row) {
+		LinearLayout tile = new LinearLayout(context);
+		tile.setOrientation(LinearLayout.HORIZONTAL);
+		tile.setGravity(Gravity.CENTER_VERTICAL);
+		tile.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 20f));
+		tile.setPadding(dp(10), dp(8), dp(10), dp(8));
+		SkySpringTouch.attachLarge(tile);
+
+		FrameLayout badgeWrap = new FrameLayout(context);
+		final SkyMorphBadgeDrawable badge = new SkyMorphBadgeDrawable();
+		badge.setColor(SkyPalette.getActivePill());
+		badgeWrap.setBackground(badge);
+		ImageView icon = new ImageView(context);
+		icon.setScaleType(ImageView.ScaleType.CENTER);
+		icon.setImageResource(row.video ? R.drawable.menu_videocall : R.drawable.menu_call_create_2_24);
+		icon.setColorFilter(new PorterDuffColorFilter(SkyPalette.getOnActivePill(), PorterDuff.Mode.SRC_IN));
+		badgeWrap.addView(icon, LayoutHelper.createFrame(18, 18, Gravity.CENTER));
+		tile.addView(badgeWrap, LayoutHelper.createFrame(34, 34, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+
+		LinearLayout texts = new LinearLayout(context);
+		texts.setOrientation(LinearLayout.VERTICAL);
+		texts.setGravity(Gravity.CENTER_VERTICAL);
+		TextView name = new TextView(context);
+		name.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+		name.setTypeface(AndroidUtilities.bold());
+		name.setTextColor(SkyPalette.getTextPrimary());
+		name.setSingleLine(true);
+		name.setEllipsize(TextUtils.TruncateAt.END);
+		texts.addView(name, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+		TextView sub = new TextView(context);
+		sub.setText(getString(R.string.SkyGramCallsQuickSub));
+		sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+		sub.setTextColor(SkyPalette.getTextSecondary());
+		sub.setSingleLine(true);
+		sub.setEllipsize(TextUtils.TruncateAt.END);
+		texts.addView(sub, new LinearLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+		tile.addView(texts, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
+
+		if (!row.users.isEmpty()) {
+			TLRPC.User user = row.users.get(0);
+			name.setText(DialogObject.getShortName(user));
+			final View.OnClickListener call = onCallClick(row);
+			tile.setOnClickListener(v -> {
+				badge.animatePress(true);
+				call.onClick(v);
+			});
+		}
+		return tile;
+	}
+
+	private void rebuildSkyQuickStrip() {
+		if (skyQuickRow == null) {
+			return;
+		}
+		StringBuilder sig = new StringBuilder();
+		int sigCount = 0;
+		for (CallLogRow row : calls) {
+			if (row.users.isEmpty()) {
+				continue;
+			}
+			sig.append(row.users.get(0).id).append(',');
+			if (++sigCount >= 12) {
+				break;
+			}
+		}
+		final String signature = sig.toString();
+		if (signature.equals(skyQuickSignature)) {
+			return;
+		}
+		skyQuickSignature = signature;
+		skyQuickRow.removeAllViews();
+		if (signature.isEmpty()) {
+			return;
+		}
+		HashSet<Long> seen = new HashSet<>();
+		int added = 0;
+		Context context = skyQuickRow.getContext();
+		for (CallLogRow row : calls) {
+			if (row.users.isEmpty()) {
+				continue;
+			}
+			if (!seen.add(row.users.get(0).id)) {
+				continue;
+			}
+			View tile = buildSkyQuickTile(context, row);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(146), dp(76));
+			lp.rightMargin = dp(8);
+			skyQuickRow.addView(tile, lp);
+			if (++added >= 12) {
+				break;
+			}
+		}
+	}
+
+	private long skyDateKey(long dateSeconds) {
+		Calendar cal = Calendar.getInstance();
+		cal.setTimeInMillis(dateSeconds * 1000L);
+		return cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR);
+	}
+
+	private CharSequence skyDateLabel(long dateSeconds) {
+		Calendar now = Calendar.getInstance();
+		Calendar then = Calendar.getInstance();
+		then.setTimeInMillis(dateSeconds * 1000L);
+		if (now.get(Calendar.YEAR) == then.get(Calendar.YEAR)) {
+			final int diff = now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR);
+			if (diff == 0) {
+				return getString(R.string.SkyGramCallsToday);
+			}
+			if (diff == 1) {
+				return getString(R.string.SkyGramCallsYesterday);
+			}
+		}
+		return LocaleController.formatDate(dateSeconds, true);
+	}
+
+	private TextView skyDateHeader(CharSequence label) {
+		final String key = label.toString();
+		TextView header = skyDateHeaders.get(key);
+		if (header == null) {
+			Context context = getContext();
+			if (context == null && listView != null) {
+				context = listView.getContext();
+			}
+			header = new TextView(context);
+			header.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+			header.setTypeface(AndroidUtilities.bold());
+			header.setTextColor(SkyPalette.getTextSecondary());
+			header.setGravity(Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
+			header.setPadding(dp(18), dp(6), dp(18), dp(2));
+			header.setSingleLine(true);
+			skyDateHeaders.put(key, header);
+		}
+		header.setText(label);
+		return header;
+	}
+
 	private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
 		final boolean hasActiveCalls = !activeGroupCalls.isEmpty();
 		final boolean hasCalls = !calls.isEmpty();
+		final boolean sky = ExteraConfig.getSkyTheme();
 
 		if (hasActiveCalls || hasCalls) {
 			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent());
@@ -915,8 +1188,57 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			items.add(UItem.asShadow(null));
 		}
 		if (hasCalls) {
-			for (CallLogRow row : calls) {
-				items.add(CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls)));
+			if (sky) {
+				Context context = getContext();
+				if (context == null && listView != null) {
+					context = listView.getContext();
+				}
+				if (skyFilterBar == null && context != null) {
+					skyFilterBar = buildSkyFilterBar(context);
+				}
+				if (skyQuickStrip == null && context != null) {
+					skyQuickStrip = buildSkyQuickStrip(context);
+				}
+				if (skyFilterBar != null) {
+					items.add(UItem.asCustom(skyFilterBar, 54).setTransparent(true));
+				}
+				if (skyQuickStrip != null) {
+					rebuildSkyQuickStrip();
+					if (skyQuickSignature != null && !skyQuickSignature.isEmpty()) {
+						items.add(UItem.asCustom(skyQuickStrip, 114).setTransparent(true));
+					}
+				}
+				final ArrayList<CallLogRow> visible = new ArrayList<>();
+				for (CallLogRow row : calls) {
+					if (skyMissedOnly && row.type != TYPE_MISSED_IN && row.type != TYPE_MISSED_OUT) {
+						continue;
+					}
+					visible.add(row);
+				}
+				long prevKey = Long.MIN_VALUE;
+				for (int i = 0; i < visible.size(); i++) {
+					CallLogRow row = visible.get(i);
+					final long date = row.calls.isEmpty() ? 0 : row.calls.get(0).date;
+					final long key = skyDateKey(date);
+					final boolean samePrev = i > 0 && key == prevKey;
+					boolean sameNext = false;
+					if (i + 1 < visible.size()) {
+						CallLogRow next = visible.get(i + 1);
+						final long nextDate = next.calls.isEmpty() ? 0 : next.calls.get(0).date;
+						sameNext = skyDateKey(nextDate) == key;
+					}
+					row.skyGroupTop = samePrev;
+					row.skyGroupBottom = sameNext;
+					if (!samePrev) {
+						items.add(UItem.asCustom(skyDateHeader(skyDateLabel(date)), 34).setTransparent(true));
+					}
+					items.add(CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls)));
+					prevKey = key;
+				}
+			} else {
+				for (CallLogRow row : calls) {
+					items.add(CallCell.Factory.of(row, onCallClick(row)).setChecked(isSelected(row.calls)));
+				}
 			}
 			if (!endReached) {
 				items.add(UItem.asFlicker(-1, FlickerLoadingView.CALL_LOG_TYPE));
@@ -1399,6 +1721,8 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		public final ArrayList<TLRPC.Message> calls = new ArrayList<>();
 		public int type;
 		public boolean video;
+		public boolean skyGroupTop;
+		public boolean skyGroupBottom;
 	}
 
 	@Override

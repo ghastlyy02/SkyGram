@@ -72,6 +72,10 @@ public class ShadowSectionCell extends View {
     }
 
     private void updateBackground() {
+        if (com.exteragram.messenger.ExteraConfig.getSkyTheme()) {
+            setBackground(null);
+            return;
+        }
         if (backgroundColor == 0) {
 //            if (!top && !bottom) {
                 setBackground(null);

@@ -118,6 +118,11 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.SkyMorphBadgeDrawable;
+import org.telegram.ui.Components.SkyBentoTileView;
+import org.telegram.ui.Components.SkyRoundedDrawable;
+import org.telegram.ui.Components.SkySpringTouch;
+import com.exteragram.messenger.plugins.ui.PluginsActivity;
+import org.telegram.ui.ActionBar.SkyPalette;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -202,6 +207,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TextView titleView;
     private TextView subtitleView;
     private TextView versionView;
+    private View skyBentoView;
     public boolean hasMainTabs;
     private MainTabsActivityController mainTabsActivityController;
     private boolean mainTabsHiddenByScroll;
@@ -801,6 +807,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
+        if (ExteraConfig.getSkyTheme()) {
+            items.add(UItem.asCustomShadow(topView, 200 - 12));
+            if (skyBentoView == null) {
+                skyBentoView = buildSkyBentoView(getContext());
+            }
+            items.add(UItem.asCustom(skyBentoView));
+            return;
+        }
+
         items.add(UItem.asCustomShadow(topView, 200 - 12));
 
         final Set<String> suggestions = getMessagesController().pendingSuggestions;
@@ -929,6 +944,182 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(UItem.asCustomShadow(versionView));
+    }
+
+    private void openSkySetting(int id, View view) {
+        UItem item = new UItem(0);
+        item.id = id;
+        onClick(item, view, -1, 0f, 0f);
+    }
+
+    private TextView skySectionTitle(Context context, CharSequence text) {
+        TextView tv = new TextView(context);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        tv.setTypeface(AndroidUtilities.bold());
+        tv.setTextColor(SkyPalette.getAccent());
+        return tv;
+    }
+
+    private LinearLayout.LayoutParams skyBentoLp(int width, int height, float weight, int left, int top, int right, int bottom) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, height, weight);
+        lp.setMargins(dp(left), dp(top), dp(right), dp(bottom));
+        return lp;
+    }
+
+    private View buildSkyBentoView(Context context) {
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(12), dp(8), dp(12), dp(104));
+
+        final TLRPC.User currentUser = getUserConfig().getCurrentUser();
+        final String userName = currentUser != null ? UserObject.getUserName(currentUser) : getString(R.string.AppName);
+
+        // ---- Accent account capsule (28dp radius) ----
+        LinearLayout account = new LinearLayout(context);
+        account.setOrientation(LinearLayout.HORIZONTAL);
+        account.setGravity(Gravity.CENTER_VERTICAL);
+        account.setPadding(dp(16), dp(14), dp(16), dp(14));
+        SkyRoundedDrawable accountBg = new SkyRoundedDrawable(SkyPalette.getPill(), 28f);
+        account.setBackground(accountBg);
+        SkySpringTouch.attachLarge(account);
+        account.setClickable(true);
+        account.setFocusable(true);
+        account.setOnClickListener(v -> openSkySetting(1, v));
+
+        FrameLayout avatarWrap = new FrameLayout(context);
+        SkyMorphBadgeDrawable avatarBadge = new SkyMorphBadgeDrawable();
+        avatarBadge.setColor(SkyPalette.getAccent());
+        avatarWrap.setBackground(avatarBadge);
+        ImageView avatarIcon = new ImageView(context);
+        avatarIcon.setImageResource(R.drawable.filled_profile_photo);
+        avatarIcon.setScaleType(ImageView.ScaleType.CENTER);
+        avatarIcon.setColorFilter(new PorterDuffColorFilter(SkyPalette.getOnPrimary(), PorterDuff.Mode.SRC_IN));
+        avatarWrap.addView(avatarIcon, new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER));
+        ImageView cameraMini = new ImageView(context);
+        cameraMini.setImageResource(R.drawable.filled_premium_camera);
+        cameraMini.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+        FrameLayout cameraWrap = new FrameLayout(context);
+        SkyRoundedDrawable cameraBg = new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 16f);
+        cameraWrap.setBackground(cameraBg);
+        cameraWrap.addView(cameraMini, new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+        FrameLayout.LayoutParams camLp = new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.END | Gravity.BOTTOM);
+        avatarWrap.addView(cameraWrap, camLp);
+        account.addView(avatarWrap, skyBentoLp(dp(62), dp(62), 0, 0, 0, 14, 0));
+
+        LinearLayout accountTexts = new LinearLayout(context);
+        accountTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView accountName = new TextView(context);
+        accountName.setText(userName);
+        accountName.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
+        accountName.setTypeface(AndroidUtilities.bold());
+        accountName.setTextColor(SkyPalette.getOnActivePill());
+        accountName.setSingleLine(true);
+        accountName.setEllipsize(TextUtils.TruncateAt.END);
+        accountTexts.addView(accountName);
+        TextView accountsPill = new TextView(context);
+        accountsPill.setText(getString(R.string.SkyGramSettingsAccounts, UserConfig.getActivatedAccountsCount()));
+        accountsPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        accountsPill.setTypeface(AndroidUtilities.bold());
+        accountsPill.setTextColor(SkyPalette.getAccent());
+        accountsPill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        accountsPill.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 14f));
+        LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pillLp.topMargin = dp(6);
+        accountTexts.addView(accountsPill, pillLp);
+        account.addView(accountTexts, skyBentoLp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+
+        ImageView pencil = new ImageView(context);
+        pencil.setImageResource(R.drawable.msg_edit);
+        pencil.setColorFilter(new PorterDuffColorFilter(SkyPalette.getAccent(), PorterDuff.Mode.SRC_IN));
+        account.addView(pencil, skyBentoLp(dp(22), dp(22), 0, 0, 0, 4, 0));
+        root.addView(account, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(108), 0, 0, 4, 0, 0));
+
+        // ---- Updates card ----
+        LinearLayout updates = new LinearLayout(context);
+        updates.setOrientation(LinearLayout.HORIZONTAL);
+        updates.setGravity(Gravity.CENTER_VERTICAL);
+        updates.setPadding(dp(18), 0, dp(14), 0);
+        updates.setBackground(new SkyRoundedDrawable(SkyPalette.getSurfaceContainer(), 24f));
+        SkySpringTouch.attachLarge(updates);
+        updates.setClickable(true);
+        updates.setOnClickListener(v -> presentSettingFragment(new SkyGramPreferencesActivity()));
+        LinearLayout updatesTexts = new LinearLayout(context);
+        updatesTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView updatesTitle = new TextView(context);
+        updatesTitle.setText(R.string.SkyGramSettingsUpdates);
+        updatesTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        updatesTitle.setTypeface(AndroidUtilities.bold());
+        updatesTitle.setTextColor(SkyPalette.getOnSurface());
+        updatesTexts.addView(updatesTitle);
+        TextView updatesSub = new TextView(context);
+        updatesSub.setText(R.string.SkyGramSettingsUpdatesSub);
+        updatesSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        updatesSub.setTextColor(SkyPalette.getOnSurfaceVariant());
+        updatesTexts.addView(updatesSub);
+        updates.addView(updatesTexts, skyBentoLp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 10, 0));
+        TextView openBtn = new TextView(context);
+        openBtn.setText(R.string.SkyGramSettingsOpen);
+        openBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+        openBtn.setTypeface(AndroidUtilities.bold());
+        openBtn.setTextColor(SkyPalette.getOnPrimary());
+        openBtn.setGravity(Gravity.CENTER);
+        openBtn.setPadding(dp(16), 0, dp(16), 0);
+        openBtn.setBackground(new SkyRoundedDrawable(SkyPalette.getAccent(), 18f));
+        SkySpringTouch.attach(openBtn);
+        openBtn.setOnClickListener(v -> presentSettingFragment(new SkyGramPreferencesActivity()));
+        updates.addView(openBtn, skyBentoLp(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36), 0, 0, 0, 0, 0));
+        root.addView(updates, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(78), 0, 0, 10, 0, 0));
+
+        // ---- Appearance + Plugins 2x1 ----
+        LinearLayout row1 = new LinearLayout(context);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(row1, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(118), 0, 0, 10, 0, 0));
+        SkyBentoTileView appearanceTile = new SkyBentoTileView(context, 24f);
+        appearanceTile.bind(R.drawable.menu_day_mode_solar, getString(R.string.SkyGramAppearanceTitle), getString(R.string.SkyGramDesignCard), true, null);
+        appearanceTile.setOnClickListener(v -> openSkySetting(2, v));
+        row1.addView(appearanceTile, skyBentoLp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f, 0, 0, 5, 0));
+        SkyBentoTileView pluginsTile = new SkyBentoTileView(context, 24f);
+        pluginsTile.bind(R.drawable.msg_plugins, getString(R.string.SkyGramSettingsPlugins), getString(R.string.SkyGramSettingsPluginsSub), true, null);
+        pluginsTile.setOnClickListener(v -> presentFragment(new PluginsActivity()));
+        row1.addView(pluginsTile, skyBentoLp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f, 5, 0, 0, 0));
+
+        // ---- About card ----
+        SkyBentoTileView aboutTile = new SkyBentoTileView(context, 24f);
+        aboutTile.bind(R.drawable.extera_outline, getString(R.string.SkyGramSettingsAbout), getString(R.string.SkyGramSettingsAboutSub), true, "\u203A");
+        aboutTile.setOnClickListener(v -> Browser.openUrl(getContext(), getString(R.string.SkyGramSourceUrl)));
+        root.addView(aboutTile, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(86), 0, 0, 10, 0, 0));
+
+        // ---- SkyGram section ----
+        root.addView(skySectionTitle(context, getString(R.string.exteraAppName)), skyBentoLp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 4, 18, 0, 8));
+        SkyBentoTileView skyTile = new SkyBentoTileView(context, 26f);
+        skyTile.bind(R.drawable.ic_skygram_cloud, getString(R.string.exteraAppName), getString(R.string.SkyGramAppearanceTitle), true, getString(R.string.SkyGramVersionPill));
+        skyTile.setOnClickListener(v -> openSkySetting(-1, v));
+        root.addView(skyTile, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(102), 0, 0, 0, 0, 0));
+
+        // ---- Telegram Bento grid: 2x2 / 2x1 varied tiles ----
+        root.addView(skySectionTitle(context, getString(R.string.Settings)), skyBentoLp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0, 4, 18, 0, 8));
+
+        final int[] ids = {1, 2, 3, 5, 6, 7, 8, 10};
+        final int[] icons = {R.drawable.settings_account, R.drawable.settings_chat, R.drawable.settings_privacy, R.drawable.settings_sounds, R.drawable.settings_data, R.drawable.settings_folders, R.drawable.settings_devices, R.drawable.settings_language};
+        final int[] titles = {R.string.SkyGramSettingsAccountTitle, R.string.SettingsChat, R.string.SettingsPrivacySecurity, R.string.SettingsNotifications, R.string.SettingsData, R.string.SettingsFolders, R.string.SettingsDevices, R.string.SettingsLanguage};
+        final int[] subs = {R.string.SkyGramSettingsAccountSub, R.string.SkyGramSettingsChatSub, R.string.SkyGramSettingsPrivacySub, R.string.SkyGramSettingsNotificationsSub, R.string.SkyGramSettingsDataSub, R.string.SkyGramSettingsFoldersSub, R.string.SkyGramSettingsDevicesSub, R.string.SkyGramSettingsLanguageSub};
+        for (int r = 0; r < 4; r++) {
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            final int height = r % 2 == 0 ? 126 : 108;
+            root.addView(row, skyBentoLp(LinearLayout.LayoutParams.MATCH_PARENT, dp(height), 0, 0, r == 0 ? 0 : 10, 0, 0));
+            for (int c = 0; c < 2; c++) {
+                final int index = r * 2 + c;
+                final float radius = r % 2 == 0 ? 26f : 24f;
+                SkyBentoTileView tile = new SkyBentoTileView(context, radius);
+                tile.bind(icons[index], getString(titles[index]), getString(subs[index]), true, null);
+                final int settingId = ids[index];
+                tile.setOnClickListener(v -> openSkySetting(settingId, v));
+                row.addView(tile, skyBentoLp(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f, c == 0 ? 0 : 5, 0, c == 0 ? 5 : 0, 0));
+            }
+        }
+        return root;
     }
 
     private void addWalletItem(ArrayList<UItem> items) {

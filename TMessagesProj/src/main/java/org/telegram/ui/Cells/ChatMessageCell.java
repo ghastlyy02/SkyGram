@@ -173,6 +173,8 @@ import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.SkyPalette;
+import org.telegram.ui.Components.SkyExpressiveLoaderView;
+import org.telegram.ui.Components.SkyMorphBadgeDrawable;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.AvatarSpan;
 import org.telegram.ui.ChatActivity;
@@ -1719,6 +1721,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private AnimatedFloat translationLoadingFloat;
     private LinkPath translationLoadingPath;
     private LoadingDrawable translationLoadingDrawable;
+    private SkyMorphBadgeDrawable skyVoiceBadge;
     private ArrayList<MessageObject.TextLayoutBlock> translationLoadingDrawableText;
     private StaticLayout translationLoadingDrawableLayout;
 
@@ -14071,7 +14074,28 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (drawPhotoImage && currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && currentMessageObject.isSensitive() && (!currentMessageObject.isMediaSpoilersRevealed || mediaSpoilerRevealProgress != 0 && mediaSpoilerRevealProgress < 1)) {
                     radialProgress.iconScale *= mediaSpoilerRevealProgress;
                 }
-                drawVoiceOnce(canvas, seekBarWaveform == null ? 1f : 1f - seekBarWaveform.explosionRate, () -> radialProgress.draw(canvas));
+                drawVoiceOnce(canvas, seekBarWaveform == null ? 1f : 1f - seekBarWaveform.explosionRate, () -> {
+                    if (ExteraConfig.getSkyTheme()) {
+                        final RectF progressRect = radialProgress.getProgressRect();
+                        final float cx = progressRect.centerX();
+                        final float cy = progressRect.centerY();
+                        if (skyVoiceBadge == null) {
+                            skyVoiceBadge = new SkyMorphBadgeDrawable();
+                        }
+                        skyVoiceBadge.setColor(SkyPalette.getSecondaryContainer(), SkyPalette.getSecondaryContainer());
+                        final boolean playingAudio = MediaController.getInstance().isPlayingMessage(currentMessageObject);
+                        skyVoiceBadge.jumpTo(playingAudio);
+                        final float half = dp(22);
+                        skyVoiceBadge.setBounds((int) (cx - half), (int) (cy - half), (int) (cx + half), (int) (cy + half));
+                        skyVoiceBadge.draw(canvas);
+                        if (radialProgress.getIcon() == MediaActionDrawable.ICON_DOWNLOAD
+                                || radialProgress.getIcon() == MediaActionDrawable.ICON_CANCEL) {
+                            SkyExpressiveLoaderView.drawAt(canvas, cx, cy, dp(44), SkyPalette.getAccent());
+                            postInvalidateOnAnimation();
+                        }
+                    }
+                    radialProgress.draw(canvas);
+                });
             }
 
             int seekBarX = this.seekBarX;
