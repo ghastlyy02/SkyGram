@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -20,6 +21,7 @@ import org.telegram.ui.ActionBar.Theme;
 public class SkyCardDrawable extends Drawable {
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
     private final RectF rect = new RectF();
     private boolean groupedTop;
     private boolean groupedBottom;
@@ -49,7 +51,9 @@ public class SkyCardDrawable extends Drawable {
         final float top = groupedTop ? small : large;
         final float bottom = groupedBottom ? small : large;
         final float[] radii = {top, top, top, top, bottom, bottom, bottom, bottom};
-        canvas.drawRoundRect(rect, radii, fillPaint);
+        path.reset();
+        path.addRoundRect(rect, radii, Path.Direction.CW);
+        canvas.drawPath(path, fillPaint);
     }
 
     @Override

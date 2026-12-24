@@ -1018,7 +1018,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         accountName.setEllipsize(TextUtils.TruncateAt.END);
         accountTexts.addView(accountName);
         TextView accountsPill = new TextView(context);
-        accountsPill.setText(getString(R.string.SkyGramSettingsAccounts, UserConfig.getActivatedAccountsCount()));
+        accountsPill.setText(formatString(R.string.SkyGramSettingsAccounts, UserConfig.getActivatedAccountsCount()));
         accountsPill.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
         accountsPill.setTypeface(AndroidUtilities.bold());
         accountsPill.setTextColor(SkyPalette.getAccent());

@@ -1835,6 +1835,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (ev.getAction() == MotionEvent.ACTION_DOWN && ev.getY() < (getPaddingTop() + scrollYOffset)) {
+                return false;
+            }
             if (ExteraConfig.getSkyTheme()) {
                 switch (ev.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
@@ -2194,15 +2197,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 poller = UserListPoller.getInstance(currentAccount);
             }
             poller.checkList( this);
-        }
-
-        @Override
-        public boolean dispatchTouchEvent(MotionEvent ev) {
-            if (ev.getAction() == MotionEvent.ACTION_DOWN && ev.getY() < (getPaddingTop() + scrollYOffset)) {
-                return false;
-            }
-
-            return super.dispatchTouchEvent(ev);
         }
 
         private boolean drawMovingViewsOverlayed() {
